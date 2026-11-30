@@ -107,38 +107,40 @@ void EvaluateWaterSurface(float2 position, out float3 displacement, out float3 n
 	normalWS = normalize(cross(surface.tangentZ, surface.tangentX));
 }
 
-float GustEnvelope(int2 site, float2 offset, float elapsed) {
+// The gradients turn at different rates, so the gust changes shape even in
+// a frame following the prevailing wind.
+float GustCorner(int2 site, float2 offset, float evolution) {
 	float2 seed = WindSeed(site);
-	float cycle = elapsed * lerp(0.54, 0.84, seed.x) + seed.y;
-	float age = frac(cycle);
-	float2 eventSeed = WindSeed(site + int2(-23, 109) + (int)floor(cycle) * int2(131, 211));
-	offset -= (eventSeed - 0.5) * 0.70;
-	float halfLength = lerp(0.31, 0.61, eventSeed.x);
-	float halfWidth = lerp(0.22, 0.38, seed.x);
-	float along = offset.x / halfLength;
-	float across = (offset.y + offset.x * (eventSeed.y - 0.5) * 0.70)
-		/ (halfWidth * lerp(0.72, 1.16, smoothstep(-0.8, 0.45, along)));
-	float footprint = 1.0 - smoothstep(0.08, 1.0, along * along + across * across);
-	float life = smoothstep(0.04, 0.26, age) * (1.0 - smoothstep(0.54, 0.92, age));
-	return footprint * life * lerp(0.58, 1.24, eventSeed.x);
+	float spin = seed.y - 0.5;
+	float rate = (spin < 0.0 ? -1.0 : 1.0) * (0.30 + 2.52 * abs(spin));
+	float sine, cosine;
+	sincos(TWO_PI * frac(seed.x + evolution * rate), sine, cosine);
+	return dot(float2(cosine, sine), offset);
 }
 
-float PondGust(float2 along) {
-	float travel = _Time.y * _SurfaceVariationSpeed;
-	float2 uv = (along - float2(travel, 0)) * _SurfaceVariationScale * float2(0.81, 1.11);
-	uv.x += 0.37 * uv.y;
+float GustField(float2 uv, float evolution) {
 	int2 cell = (int2)floor(uv);
 	float2 f = frac(uv);
-	float gust = 0;
-	// Each patch, including its jitter, fits within one cell of its site.
-	// The four surrounding sites can overlap or leave the water undisturbed.
-	[unroll] for (int y = 0; y < 2; y++) {
-		[unroll] for (int x = 0; x < 2; x++) {
-			int2 corner = int2(x, y);
-			gust += GustEnvelope(cell + corner, f - float2(corner), travel * _SurfaceVariationScale);
-		}
-	}
-	return saturate(gust);
+	float2 blend = f * f * (3.0 - 2.0 * f);
+	float lower = lerp(GustCorner(cell, f, evolution),
+		GustCorner(cell + int2(1, 0), f - float2(1, 0), evolution), blend.x);
+	float upper = lerp(GustCorner(cell + int2(0, 1), f - float2(0, 1), evolution),
+		GustCorner(cell + int2(1, 1), f - 1.0, evolution), blend.x);
+	return lerp(lower, upper, blend.y);
+}
+
+float2 PondGust(float2 along) {
+	float speed = _SurfaceVariationSpeed;
+	float2 uv = (along - float2(_Time.y * speed, 0)) * _SurfaceVariationScale;
+	// Patch size affects spacing. Even a slow drift lets the breeze regroup in seconds.
+	float evolution = _Time.y * (0.22 * speed / (0.014 + abs(speed)));
+	float broad = GustField(float2(0.86 * uv.x + 0.25 * uv.y, 1.19 * uv.y - 0.15 * uv.x), evolution);
+	float2 fineUV = float2(1.63 * uv.x - 0.72 * uv.y, 0.58 * uv.x + 2.44 * uv.y);
+	float fine = GustField(fineUV + float2(12.7, -9.5) + broad * float2(0.30, -0.38), evolution * 1.31);
+	// Long fronts follow the broad pressure field. Ripples pick up smaller eddies at its margins.
+	float fronts = smoothstep(-0.08, 0.43, lerp(broad, fine, 0.23));
+	float ripples = smoothstep(-0.13, 0.48, lerp(broad, fine, 0.50));
+	return float2(fronts, ripples);
 }
 
 float WindExposure(float landDistance) {
@@ -152,7 +154,7 @@ SurfaceDetails EvaluateSurfaceDetails(float2 position, float landDistance) {
 	float2 tangent = float2(-wind.y, wind.x);
 	float2 along = WindCoordinates(position, wind, tangent);
 	float exposure = WindExposure(landDistance);
-	float gust = PondGust(along) * lerp(0.38, 1.0, exposure);
+	float2 gust = PondGust(along) * lerp(0.38, 1.0, exposure);
 
 	// Short wind ripples travel through a broader moving patch of rough water.
 	// Both bands advect bodily downwind, even where their crests are oblique.
@@ -175,7 +177,7 @@ SurfaceDetails EvaluateSurfaceDetails(float2 position, float landDistance) {
 	float2 capillary = 0.62 * primary + 0.24 * (fine.x * fineDirection + fine.y * fineTangent);
 	float2 frontSlope = 0.40 * fronts.x * (firstFront / firstFront.x)
 		+ 0.26 * fronts.y * (secondFront / secondFront.x);
-	float2 slope = capillary * (lerp(0.16, 0.32, exposure) + 0.83 * gust) + frontSlope * gust;
+	float2 slope = capillary * (lerp(0.16, 0.32, exposure) + 0.83 * gust.y) + frontSlope * gust.x;
 
 	float2 flow = along - float2(1.65 * travel + _SpecularPatternSpeed * _Time.y, 0);
 	float2 roughnessUV = abs(frac(flow * _SpecularPatternScale * 0.5) * 2.0 - 1.0);
@@ -184,8 +186,8 @@ SurfaceDetails EvaluateSurfaceDetails(float2 position, float landDistance) {
 	details.slope = WindSlopeToWorld(slope, wind, tangent, _SurfaceDetailStrength);
 	details.primarySlopeWS = WindSlopeToWorld(primary, wind, tangent, _SurfaceDetailStrength);
 	details.glintResponse = lerp(0.18, 0.57, smoothstep(_SpecularSparkleThreshold - 0.16,
-		_SpecularSparkleThreshold + 0.16, roughness)) * gust;
-	details.tone = 0.65 * gust;
+		_SpecularSparkleThreshold + 0.16, roughness)) * gust.y;
+	details.tone = 0.65 * gust.x;
 	return details;
 }
 

@@ -7,14 +7,18 @@ using UnityEditor;
 
 public class WaterTileEdges : MonoBehaviour {
 	static readonly Vector3[] outward = { Vector3.forward, Vector3.right, Vector3.back, Vector3.left };
+	static readonly Vector2[] sprayCorners = { new(-1f, -1f), new(1f, -1f), new(1f, 1f), new(-1f, 1f) };
 	const float waterfallDepth = 4f;
+	const float submergedDepth = waterfallDepth + 0.5f;
 	// Depth in board-face heights (including the lip overhang), outward offset in tile widths.
+	// The lip bends outward, then the curtain settles into a nearly vertical drop.
 	static readonly Vector2[] waterfallProfile = {
 		new(0f, 0f), new(0.008f, 0.009f), new(0.030f, 0.017f), new(0.085f, 0.023f),
-		new(0.24f, 0.026f), new(0.68f, 0.037f), new(1f, 0.050f),
-		new(2f, 0.080f), new(3f, 0.103f), new(waterfallDepth, 0.122f)
+		new(0.24f, 0.026f), new(0.68f, 0.030f), new(1f, 0.032f),
+		new(2f, 0.035f), new(3f, 0.037f), new(waterfallDepth, 0.038f), new(submergedDepth, 0.038f)
 	};
 	static readonly int sectionColor = Shader.PropertyToID("_SectionColor");
+	static readonly int submergedDepthId = Shader.PropertyToID("_SubmergedDepth");
 	static readonly int waterBaseColor = Shader.PropertyToID("_BaseColor");
 	static readonly int waveDirection = Shader.PropertyToID("_WaveDirection");
 	static readonly int[] pondColors = {
@@ -46,8 +50,8 @@ public class WaterTileEdges : MonoBehaviour {
 	}
 
 	struct WaterfallColumn {
-		public float u, attachment;
-		public Vector3 lip;
+		public float attachment;
+		public Vector3 lip, spreadDirection;
 		public Vector4 path; // Distance down the sheet starts at zero. The corner and exit axes stay fixed.
 	}
 
@@ -66,7 +70,9 @@ public class WaterTileEdges : MonoBehaviour {
 
 		Material material = waterfall ? Resources.Load<Material>("WaterTileEdges")
 			: tile.GetComponent<MeshRenderer>().sharedMaterial;
-		if (material == null) {
+		Material secondMaterial = waterfall ? Resources.Load<Material>("WaterfallRear") : null;
+		Material sprayMaterial = waterfall ? Resources.Load<Material>("WaterfallSpray") : null;
+		if (material == null || (waterfall && (secondMaterial == null || sprayMaterial == null))) {
 			Debug.LogError("Missing water edge material.", tile);
 			return;
 		}
@@ -80,24 +86,26 @@ public class WaterTileEdges : MonoBehaviour {
 		Bounds board = new Bounds(foundation.localPosition + Vector3.Scale(cube.center, foundation.localScale),
 			Vector3.Scale(cube.size, foundation.localScale));
 		float waterY = tile.transform.InverseTransformPoint(water.bounds.center).y;
-		Material rimMaterial = null;
 		if (waterfall) {
 			MeshRenderer brick = foundation.GetComponent<MeshRenderer>();
 			edges.BuildWaterfall(tile, board, sides, waterY, brick.sharedMaterial);
 			brick.enabled = false;
 		} else {
-			rimMaterial = edges.BuildBank(tile, board, sides, waterY, ref material);
+			secondMaterial = edges.BuildBank(tile, board, sides, waterY, ref material);
 			edges.ShortenBank(foundationFilter, sides, cube.center.y, waterY);
 		}
 		visual.AddComponent<MeshFilter>().sharedMesh = edges.edgeMesh;
 		MeshRenderer renderer = visual.AddComponent<MeshRenderer>();
-		if (rimMaterial == null) renderer.sharedMaterial = material;
-		else renderer.sharedMaterials = new[] { material, rimMaterial };
 		renderer.shadowCastingMode = ShadowCastingMode.Off;
 		if (waterfall) {
+			renderer.sharedMaterials = new[] { material, secondMaterial, sprayMaterial };
 			renderer.receiveShadows = false;
 			visual.layer = water.gameObject.layer;
 			edges.BindPondSettings(renderer, water.sharedMaterial);
+		} else if (secondMaterial != null) {
+			renderer.sharedMaterials = new[] { material, secondMaterial };
+		} else {
+			renderer.sharedMaterial = material;
 		}
 	}
 
@@ -113,6 +121,7 @@ public class WaterTileEdges : MonoBehaviour {
 		MaterialPropertyBlock block = new MaterialPropertyBlock();
 		renderer.GetPropertyBlock(block);
 		block.SetColor(sectionColor, pond.GetColor(waterBaseColor));
+		block.SetFloat(submergedDepthId, submergedDepth);
 		block.SetVector(waveDirection, pond.GetVector(waveDirection));
 		foreach (int property in pondColors) block.SetColor(property, pond.GetColor(property));
 		foreach (int property in pondFloats) block.SetFloat(property, pond.GetFloat(property));
@@ -302,16 +311,59 @@ public class WaterTileEdges : MonoBehaviour {
 		Transform foundation = tile.foundation.transform;
 		float rate = foundationMaterial != null && foundationMaterial.HasFloat(dropOffRate) ? foundationMaterial.GetFloat(dropOffRate) : 1f;
 		float offset = foundationMaterial != null && foundationMaterial.HasFloat(dropOffHeight) ? foundationMaterial.GetFloat(dropOffHeight) : 0.5f;
+		float lipFade = (top - foundation.localPosition.y) / foundation.localScale.y * rate + offset;
 		List<Vector3> positions = new List<Vector3>();
 		List<Vector4> flowCoords = new List<Vector4>();
 		List<Vector4> sideCoords = new List<Vector4>();
 		List<Vector4> pathCoords = new List<Vector4>();
 		List<int> indices = new List<int>();
+		List<int> rearIndices = new List<int>();
+		List<int> sprayIndices = new List<int>();
+		List<int> dropletIndices = new List<int>();
 		WaterfallColumn[] columns = new WaterfallColumn[spans + 1];
 
 		bool EndsAtLand(int side) {
 			Tile neighbor = Neighbor(tile, side);
 			return neighbor != null && !neighbor.tileScriptableObject.empty;
+		}
+
+		void AddLipSpray(float width, float xFace) {
+			// Mist and rolling spray share a continuous strip that straddles the lip.
+			for (int row = 0; row < 2; row++) {
+				float spread = width * (row == 0 ? -0.04f : 0.085f);
+				for (int i = 0; i < columns.Length; i++) {
+					WaterfallColumn column = columns[i];
+					int vertex = positions.Count;
+					positions.Add(column.lip + column.spreadDirection * (spread * column.attachment));
+					flowCoords.Add(new Vector4(column.lip.x, column.lip.z, row, column.attachment));
+					sideCoords.Add(new Vector4(0f, 0f, xFace, 0f));
+					pathCoords.Add(column.path);
+					if (row == 1 && i > 0)
+						AddQuadTriangles(sprayIndices, vertex - columns.Length - 1, vertex - columns.Length, vertex, vertex - 1);
+				}
+			}
+		}
+
+		void AddDroplets(Vector3 normal, Vector3 tangent) {
+			// The shader moves each quad around its launch point. These rest positions bound the entire flight.
+			const float horizontalReach = 0.68f, verticalReach = 0.50f;
+			Vector3 across = tangent * (horizontalReach / tile.transform.TransformVector(tangent).magnitude);
+			Vector3 rise = normal * (horizontalReach / tile.transform.TransformVector(normal).magnitude)
+				+ Vector3.up * (verticalReach / tile.transform.TransformVector(Vector3.up).magnitude);
+			const int spacing = spans / 4; // Four launch sites per edge, clear of the end points.
+			for (int i = spacing / 2; i < spans; i += spacing) {
+				WaterfallColumn source = columns[i];
+				for (int member = 1; member <= 4; member++) {
+					int first = positions.Count;
+					foreach (Vector2 corner in sprayCorners) {
+						positions.Add(source.lip + across * corner.x + rise * corner.y);
+						flowCoords.Add(new Vector4(source.lip.x, source.lip.z, source.lip.y, source.attachment));
+						sideCoords.Add(new Vector4(corner.x, corner.y, Mathf.Abs(normal.x), member));
+						pathCoords.Add(source.path);
+					}
+					AddQuadTriangles(dropletIndices, first, first + 1, first + 2, first + 3);
+				}
+			}
 		}
 
 		for (int side = 0; side < sides.Length; side++) {
@@ -330,7 +382,7 @@ public class WaterTileEdges : MonoBehaviour {
 				float toNext = sides[next] ? (1f - u) * worldWidth : 1e4f;
 				Vector3 exits = normal + outward[toPrevious < toNext ? previous : next];
 				columns[column] = new WaterfallColumn {
-					u = u,
+					spreadDirection = normal + tangent * Mathf.Lerp(sides[previous] ? -1f : 0f, sides[next] ? 1f : 0f, u),
 					attachment = Mathf.Min(startAtLand ? Mathf.SmoothStep(0f, 1f, u * 12f) : 1f,
 						endAtLand ? Mathf.SmoothStep(0f, 1f, (1f - u) * 12f) : 1f),
 					lip = midpoint + halfLength * (u * 2f - 1f),
@@ -341,12 +393,11 @@ public class WaterTileEdges : MonoBehaviour {
 				Vector2 profile = waterfallProfile[row];
 				float height = top - faceHeight * profile.x;
 				float foundationY = (height - foundation.localPosition.y) / foundation.localScale.y;
+				float foundationFade = foundationY * rate + offset;
 				for (int i = 0; i < columns.Length; i++) {
 					WaterfallColumn column = columns[i];
 					float spread = width * profile.y * column.attachment;
-					float startMiter = sides[previous] ? -spread : 0f;
-					float endMiter = sides[next] ? spread : 0f;
-					Vector3 vertex = column.lip + normal * spread + tangent * Mathf.Lerp(startMiter, endMiter, column.u);
+					Vector3 vertex = column.lip + column.spreadDirection * spread;
 					vertex.y = height;
 					int lowerRight = positions.Count;
 					int upperRight = lowerRight - columns.Length;
@@ -354,11 +405,21 @@ public class WaterTileEdges : MonoBehaviour {
 					if (row > 0) path.x = pathCoords[upperRight].x + tile.transform.TransformVector(vertex - positions[upperRight]).magnitude;
 					positions.Add(vertex);
 					flowCoords.Add(new Vector4(column.lip.x, column.lip.z, top, profile.x));
-					sideCoords.Add(new Vector4(column.attachment, foundationY * rate + offset, Mathf.Abs(normal.x), profile.x / waterfallDepth));
+					// Stretch the dark band down from the lip, tapering back to the brick height at land.
+					float bandFade = Mathf.Lerp(foundationFade, lipFade, 0.20f * column.attachment);
+					sideCoords.Add(new Vector4(column.attachment, bandFade, Mathf.Abs(normal.x), profile.x / waterfallDepth));
 					pathCoords.Add(path);
-					if (row > 0 && i > 0) AddQuadTriangles(indices, lowerRight - 1, lowerRight, upperRight, upperRight - 1);
+					if (row == 0 || i == 0) continue;
+					if (profile.x <= waterfallDepth)
+						AddQuadTriangles(indices, lowerRight - 1, lowerRight, upperRight, upperRight - 1);
+					// The inner sheet starts below the crown and reuses the outer sheet's mitered spans.
+					// Its last span carries only the fading underwater color below the falling strands.
+					if (waterfallProfile[row - 1].x >= 0.24f)
+						AddQuadTriangles(rearIndices, lowerRight - 1, lowerRight, upperRight, upperRight - 1);
 				}
 			}
+			AddLipSpray(width, Mathf.Abs(normal.x));
+			AddDroplets(normal, tangent);
 		}
 
 		edgeMesh = new Mesh { name = "Waterfall sheet" };
@@ -366,7 +427,12 @@ public class WaterTileEdges : MonoBehaviour {
 		edgeMesh.SetUVs(0, flowCoords);
 		edgeMesh.SetUVs(1, sideCoords);
 		edgeMesh.SetUVs(2, pathCoords);
+		edgeMesh.subMeshCount = 3;
 		edgeMesh.SetTriangles(indices, 0);
+		edgeMesh.SetTriangles(rearIndices, 1);
+		// Optional droplets draw over the lip ribbon in the same pass.
+		sprayIndices.AddRange(dropletIndices);
+		edgeMesh.SetTriangles(sprayIndices, 2);
 		edgeMesh.RecalculateNormals();
 	}
 

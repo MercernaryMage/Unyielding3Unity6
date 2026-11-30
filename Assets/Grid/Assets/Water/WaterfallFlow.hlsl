@@ -24,6 +24,19 @@ float FallNoise(float2 p) {
 	return FallNoiseWithSlope(p).x;
 }
 
+// The falling curtain and airborne spray originate in the same folds at the lip.
+static const float2 CurtainLipGradient = float2(1.07, -0.93);
+static const float CurtainSpeed = 0.76;
+
+float CurtainAlongLip(float2 lipXZ, out float phase) {
+	phase = FallNoise(lipXZ * 1.13 + float2(3.4, -18.2));
+	return dot(lipXZ, CurtainLipGradient) + phase * 0.37;
+}
+
+float CurtainBroadSweep(float alongLip, float travel) {
+	return FallNoise(float2(alongLip * 2.6 + 5.3, travel * 1.8));
+}
+
 struct WaterfallLayers {
 	float ribbon;
 	float crest;

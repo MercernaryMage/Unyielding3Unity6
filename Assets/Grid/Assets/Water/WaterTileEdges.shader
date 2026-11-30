@@ -2,6 +2,8 @@ Shader "Custom/Water Tile Edges" {
 	Properties {
 		[PerRendererData] _SectionColor("Water Color", Color) = (0.08, 0.27, 0.37, 1)
 		_FallingColor("Falling Water", Color) = (0.29, 0.63, 0.75, 1)
+		[HideInInspector][Toggle(_WATERFALL_REAR)] _RearCurtain("Rear Curtain", Float) = 0
+		[HideInInspector][PerRendererData] _SubmergedDepth("Submerged Depth (Board Heights)", Float) = 0
 		[HideInInspector] _WaveDirection("Pond Wind Direction", Vector) = (1, -0.22, 0, 0)
 		[HideInInspector] _SurfaceDetailStrength("Pond Ripple Strength", Float) = 0.112
 		[HideInInspector] _MicroRippleSpeed("Pond Ripple Speed", Float) = 0.108
@@ -27,6 +29,7 @@ Shader "Custom/Water Tile Edges" {
 			#pragma target 3.5
 			#pragma vertex vert
 			#pragma fragment frag
+			#pragma shader_feature_local _WATERFALL_REAR
 			#include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
 			#include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 			#include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Hashes.hlsl"
@@ -35,6 +38,8 @@ Shader "Custom/Water Tile Edges" {
 			CBUFFER_START(UnityPerMaterial)
 				half4 _SectionColor;
 				half4 _FallingColor;
+				float _RearCurtain;
+				float _SubmergedDepth;
 				float4 _WaveDirection;
 				float _SurfaceDetailStrength;
 				float _MicroRippleSpeed;
@@ -52,14 +57,14 @@ Shader "Custom/Water Tile Edges" {
 				float4 positionOS : POSITION;
 				float3 normalOS : NORMAL;
 				float4 flow : TEXCOORD0;
-				float4 side : TEXCOORD1; // Land attachment, foundation fade, east/west face, fraction of full drop.
+				float4 side : TEXCOORD1; // Land attachment, foundation fade, east/west face, fraction of the falling curtain's drop.
 				float4 path : TEXCOORD2; // Traveled distance, distance to the corner, signed exit axes in local XZ.
 			};
 
 			struct Varyings {
 				float4 positionCS : SV_POSITION;
 				float4 flow : TEXCOORD0; // Lip world XZ, downstream distance, distance to the corner.
-				float4 shape : TEXCOORD1; // Drop in board heights, land attachment, lip world Y, fraction of full drop.
+				float4 shape : TEXCOORD1; // Drop in board heights, land attachment, lip world Y, fraction of the falling curtain's drop.
 				half3 normalWS : TEXCOORD2;
 				float3 foundation : TEXCOORD3; // Projected noise UV and unclamped height fade.
 				float4 exits : TEXCOORD4;
@@ -67,12 +72,17 @@ Shader "Custom/Water Tile Edges" {
 			};
 
 			Varyings vert(Attributes input) {
-				Varyings output;
+				Varyings output = (Varyings)0;
+				#if defined(_WATERFALL_REAR)
+					// Draw closer to the board, keeping the same lip and both offsets of each corner miter.
+					input.positionOS.xz = lerp(input.flow.xy, input.positionOS.xz, 0.32);
+				#endif
 				float3 world = TransformObjectToWorld(input.positionOS.xyz);
 				float3 lip = TransformObjectToWorld(float3(input.flow.x, input.flow.z, input.flow.y));
 				output.positionCS = TransformWorldToHClip(world);
 				output.flow = float4(lip.xz, input.path.xy);
 				output.shape = float4(input.flow.w, input.side.x, lip.y, input.side.w);
+				#if !defined(_WATERFALL_REAR)
 				float2 exitX = TransformObjectToWorldDir(float3(1, 0, 0)).xz * input.path.z;
 				float2 exitZ = TransformObjectToWorldDir(float3(0, 0, 1)).xz * input.path.w;
 				output.exits = input.side.z > 0.5 ? float4(exitX, exitZ) : float4(exitZ, exitX);
@@ -81,7 +91,40 @@ Shader "Custom/Water Tile Edges" {
 				// Sample at the original flat board face, behind the outward-curving sheet.
 				float3 boardWS = GetAbsolutePositionWS(TransformObjectToWorld(float3(input.flow.x, input.positionOS.y, input.flow.y)));
 				output.foundation = float3(input.side.z > 0.5 ? boardWS.xy : boardWS.xz, input.side.y);
+				#endif
 				return output;
+			}
+
+			half3 SubmergedColor() {
+				return _SectionColor.rgb * 0.74h;
+			}
+
+			half4 WaterOver(half3 front, float frontAlpha, half3 back, float backAlpha) {
+				float visibleBack = (1.0 - frontAlpha) * backAlpha;
+				float alpha = frontAlpha + visibleBack;
+				return half4(lerp(front, back, visibleBack / max(alpha, 0.0001)), alpha);
+			}
+
+			half4 RearCurtain(Varyings input) {
+				// The body picks up behind the foundation fade and thins all the way to the bottom row.
+				float depth = input.shape.x;
+				float bodyFade = 1.0 - smoothstep(0.0, max(_SubmergedDepth, 0.001), depth);
+				float bodyAlpha = 0.72 * input.shape.y * smoothstep(0.24, 0.60, depth) * bodyFade;
+				[branch] if (input.shape.w >= 1.0) return half4(SubmergedColor(), bodyAlpha);
+
+				// Broader, slower folds show through openings in the outer curtain.
+				float along = dot(input.flow.xy, float2(0.94, -1.16));
+				float drop = input.flow.z;
+				float travel = 2.0 * drop / (1.0 + sqrt(1.0 + 2.5 * drop)) - _Time.y * 0.46;
+				float swell = FallNoise(float2(along * 1.37 + 9.1, travel * 1.31 - 13.7));
+				float3 fold = FallNoiseWithSlope(float2(along * 3.24 + 1.13 * swell, travel * 1.83 - 0.29 * along));
+				float thickness = smoothstep(0.20, 0.83, lerp(fold.x, swell, 0.35));
+				float reach = lerp(0.62, 0.94, swell);
+				float fade = 1.0 - smoothstep(reach - 0.28, reach, input.shape.w);
+				float alpha = input.shape.y * smoothstep(0.24, 0.85, input.shape.x) * fade * lerp(0.16, 0.70, thickness);
+				half3 tint = lerp(_SectionColor.rgb * 0.62h, _FallingColor.rgb, 0.14 + 0.37 * swell);
+				tint *= 0.84 + 0.27 * saturate(0.5 + 0.65 * fold.y);
+				return WaterOver(tint, alpha, SubmergedColor(), bodyAlpha);
 			}
 
 			float FoundationValueNoise(float2 uv) {
@@ -105,9 +148,6 @@ Shader "Custom/Water Tile Edges" {
 				return saturate(h + h * (1.0 - h) * (noise - 2.0));
 			}
 
-			// World XZ gradient for the channels that feed the falling sheet.
-			static const float2 CurtainLipGradient = float2(1.07, -0.93);
-
 			struct CurtainPattern {
 				float lipPhase;
 				float alongLip;
@@ -120,12 +160,11 @@ Shader "Custom/Water Tile Edges" {
 
 			CurtainPattern SampleCurtainPattern(float2 lipXZ, float downstream) {
 				CurtainPattern pattern;
-				pattern.lipPhase = FallNoise(lipXZ * 1.13 + float2(3.4, -18.2));
-				pattern.alongLip = dot(lipXZ, CurtainLipGradient) + pattern.lipPhase * 0.37;
+				pattern.alongLip = CurtainAlongLip(lipXZ, pattern.lipPhase);
 				// Keep the lip's flow speed through the bend, then stretch the same folds as they accelerate.
 				float freeDrop = max(0.0, downstream - 0.70);
-				pattern.travel = downstream + 0.58 * freeDrop * (rsqrt(1.0 + 1.7 * freeDrop) - 1.0) - _Time.y * 0.76;
-				pattern.broadSweep = FallNoise(float2(pattern.alongLip * 2.6 + 5.3, pattern.travel * 1.8));
+				pattern.travel = downstream + 0.58 * freeDrop * (rsqrt(1.0 + 1.7 * freeDrop) - 1.0) - _Time.y * CurtainSpeed;
+				pattern.broadSweep = CurtainBroadSweep(pattern.alongLip, pattern.travel);
 				pattern.folds = FallNoise(float2(pattern.alongLip * 6.8 + pattern.broadSweep * 0.69,
 					pattern.travel * 2.6 + pattern.lipPhase * 3.2));
 				pattern.fineRipple = FallNoise(float2(pattern.alongLip * 17.2 + pattern.folds * 0.93,
@@ -213,7 +252,7 @@ Shader "Custom/Water Tile Edges" {
 					* (0.24 + 0.76 * pattern.folds) * (0.48 + 0.52 * flow.ribbon);
 				float tips = 0.32 * wisps * (1.0 - smoothstep(0.63, 1.0, drop));
 				float attachment = lerp(1.0, input.shape.y, smoothstep(0.0, 0.35, drop));
-				half3 underwater = lerp(crown, _SectionColor.rgb * 0.74, smoothstep(0.02, 0.55, drop));
+				half3 underwater = lerp(crown, SubmergedColor(), smoothstep(0.02, 0.55, drop));
 				half3 color = lerp(underwater, sheet, turning * attachment * saturate(film + tips));
 				color += WaterfallHighlights(flow, input.flow.z) * attachment;
 				return color;
@@ -221,6 +260,9 @@ Shader "Custom/Water Tile Edges" {
 
 			half4 frag(Varyings input) : SV_Target {
 				clip(0.5 - _WaterPlanarReflectionRendering);
+				#if defined(_WATERFALL_REAR)
+					return RearCurtain(input);
+				#else
 				CurtainPattern pattern = SampleCurtainPattern(input.flow.xy, input.flow.z);
 				float bodyAlpha = FoundationOpacity(input.foundation);
 				float2 outward = WaterfallDirection(input.exits.xy, input.exits.zw, input.flow.w);
@@ -232,9 +274,8 @@ Shader "Custom/Water Tile Edges" {
 				}
 				half3 color = AttachedWaterfall(input, pattern, outward, light);
 				// The submerged face follows the brick fade. The free-falling water shows through below it.
-				float visibleCurtain = (1.0 - bodyAlpha) * curtain.a;
-				float alpha = bodyAlpha + visibleCurtain;
-				return half4(lerp(color, curtain.rgb, visibleCurtain / max(alpha, 0.0001)), alpha);
+				return WaterOver(color, bodyAlpha, curtain.rgb, curtain.a);
+				#endif
 			}
 			ENDHLSL
 		}
