@@ -41,4 +41,12 @@ public class EffectMinder : MonoBehaviour
             Destroy(gameObject);
         }
     }
+
+	public void Stop()
+	{
+        foreach (ParticleSystem system in systems)
+        {
+            system.Stop();
+        }
+	}
 }

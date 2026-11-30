@@ -11,6 +11,7 @@ GameObject:
   - component: {fileID: 2320804510472608941}
   - component: {fileID: 2320804510472608942}
   - component: {fileID: 2320804510472608943}
+  - component: {fileID: 1307306500258319223}
   m_Layer: 0
   m_Name: Thought
   m_TagString: Untagged
@@ -287,8 +288,8 @@ ParticleSystem:
     startSize:
       serializedVersion: 2
       minMaxState: 3
-      scalar: 1
-      minScalar: 0.3
+      scalar: 3
+      minScalar: 0.9
       maxCurve:
         serializedVersion: 2
         m_Curve:
@@ -4782,7 +4783,7 @@ ParticleSystemRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: c8812900a7452da43898c40edd7bec4c, type: 2}
+  - {fileID: 2100000, guid: e98098346afcf9f45ba00143bc0a70bb, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -4836,3 +4837,18 @@ ParticleSystemRenderer:
   m_MeshWeighting1: 1
   m_MeshWeighting2: 1
   m_MeshWeighting3: 1
+--- !u!114 &1307306500258319223
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2320804510472608936}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0e18746c76b686644a5cf616f92fc3a8, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::EffectMinder
+  systems:
+  - {fileID: 2320804510472608942}
+  animators: []

@@ -15,6 +15,7 @@ public class WinLossControl : SceneSingleton<WinLossControl>
 
 	public void PlayerWinsActual()
 	{
+		SoundManager.Instance.PlaySound("Battle_Victory");
 		winScreen.SetActive(true);
 	}
 
@@ -25,6 +26,7 @@ public class WinLossControl : SceneSingleton<WinLossControl>
 
 	public void EnemyWinsActual()
 	{
+		SoundManager.Instance.PlaySound("Battle_Defeat");
 		defeatScreen.SetActive(true);
 	}
 

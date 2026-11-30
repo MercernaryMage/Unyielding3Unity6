@@ -3,18 +3,14 @@ Finish recap!!!!
 	//A03831 enemy
 	//8E5911 card
 
-isolated warning
-	Delete effect
-	change art to be excalmation marks
-
 Deck view for enemies
 
-Victory and defeat screens
+Second song comes in at full volume, ignoring the real volume
 
 Sound effects
 
-music
 effects
+
 Story?
 	What story?
 	5 sets + 4 town trips

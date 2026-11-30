@@ -1,7 +1,7 @@
 using UnityEngine;
 using UnityEngine.Rendering.UI;
 
-public class GameMenu : MonoBehaviour
+public class UnyieldingMenu : MonoBehaviour
 {
 	public GameObject content;
 

@@ -2583,6 +2583,7 @@ GameObject:
   - component: {fileID: 1680564824}
   - component: {fileID: 1680564826}
   - component: {fileID: 1680564825}
+  - component: {fileID: 1680564827}
   m_Layer: 0
   m_Name: Code
   m_TagString: Untagged
@@ -2648,6 +2649,20 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 4598fec9b1ee47044b6933adde96fe70, type: 2}
   - {fileID: 11400000, guid: 49081a8cde1b91d44ab8190148ffc79b, type: 2}
   - {fileID: 11400000, guid: eb6dab4e0e8a8d94fb60cb1ee7183af5, type: 2}
+--- !u!114 &1680564827
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1680564823}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 769cf832ee51320488e96c55d10a0043, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MusicPlayer
+  musicList:
+  - {fileID: 11400000, guid: 2c3e5e864a83d0448ab6afe12aa4171f, type: 2}
 --- !u!1 &1688900357
 GameObject:
   m_ObjectHideFlags: 0

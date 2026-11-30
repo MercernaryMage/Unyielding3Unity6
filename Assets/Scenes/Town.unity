@@ -3021,7 +3021,7 @@ MonoBehaviour:
   m_OnClick:
     m_PersistentCalls:
       m_Calls:
-      - m_Target: {fileID: 1597787591}
+      - m_Target: {fileID: 0}
         m_TargetAssemblyTypeName: GameMenu, Assembly-CSharp
         m_MethodName: ResumeClicked
         m_Mode: 1
@@ -4038,7 +4038,7 @@ MonoBehaviour:
   m_OnClick:
     m_PersistentCalls:
       m_Calls:
-      - m_Target: {fileID: 1597787591}
+      - m_Target: {fileID: 0}
         m_TargetAssemblyTypeName: GameMenu, Assembly-CSharp
         m_MethodName: ExitGameClicked
         m_Mode: 1
@@ -4348,7 +4348,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 57176477f27c61249bf1a2efb9cd81d9, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::GameMenu
+  m_EditorClassIdentifier: Assembly-CSharp::UnyieldingMenu
   content: {fileID: 1915605226}
 --- !u!1 &1615955940
 GameObject:
@@ -5338,6 +5338,7 @@ GameObject:
   - component: {fileID: 1941598050}
   - component: {fileID: 1941598052}
   - component: {fileID: 1941598053}
+  - component: {fileID: 1941598054}
   m_Layer: 0
   m_Name: Code
   m_TagString: Untagged
@@ -5456,6 +5457,22 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   hasWarnedPlayer: 0
   equipmentWarning: {fileID: 1131402252}
+--- !u!114 &1941598054
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1941598049}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 769cf832ee51320488e96c55d10a0043, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MusicPlayer
+  musicList:
+  - {fileID: 11400000, guid: ab5db548e9dcb044cbd71b6a41bbd6b1, type: 2}
+  - {fileID: 11400000, guid: 2c628be01c6b9e946888af47750ab351, type: 2}
+  - {fileID: 11400000, guid: 262bff119dfe3924693679b2dbe06813, type: 2}
 --- !u!1 &1959896648
 GameObject:
   m_ObjectHideFlags: 0
