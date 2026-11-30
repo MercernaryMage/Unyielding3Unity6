@@ -12,7 +12,7 @@ public class LungeA : ReactionBase
 	{
 		owningCharacter.SetFacing(TileGrid.Instance.GetFacingDirection(owningCharacter, attackingCharacter));
 		runningPounce = new Pounce();
-		runningPounce.Execute(owningCharacter, attackingCharacter, ReturnFromPounce);
+		runningPounce.Execute("Lunge", owningCharacter, attackingCharacter, ReturnFromPounce);
 	}
 
 	public void ReturnFromPounce()
@@ -22,12 +22,12 @@ public class LungeA : ReactionBase
 		BattleController.ReturnControlToPlayer();
 	}
 
-	public static List<CardInstruction> GetCardInstructions(CardScriptableObject scriptableObject)
+	public static List<CardInstruction> GetCardInstructions(CardScriptableObject scriptableObject, Character character )
 	{
 		DisplayGrid.Instance.Clear(12, 8);
 		List<CardInstruction> instructions = new List<CardInstruction>();
 		instructions.Add(new CardInstruction("Face attacker"));
-		instructions.Add(new CardInstruction("Pounce towards for 1d6 damage"));
+		instructions.Add(new CardInstruction("<u>Pounce</u> towards for 1d6 damage"));
 		return instructions;
 	}
 }

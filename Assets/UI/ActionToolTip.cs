@@ -2,56 +2,64 @@ using System.Collections;
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
+using UnityEngine.UI;
 using UnityEngine.UIElements;
 
 public class ActionToolTip : MonoBehaviour
 {
     public TextMeshProUGUI titleText;
 	public TextMeshProUGUI bodyText;
+	public ActionTooltipBubbleGenerator bubbleGenerator;
 	ItemScriptableObject owningItem;
 
-	public void Set(Character c, ActionPattern pattern, string reason, ItemScriptableObject i)
+	public void Set(Character c, ActionPattern pattern, string reason, bool usable, ItemScriptableObject i)
 	{
 		owningItem = i;
-		
-		if (!string.IsNullOrEmpty(reason))
-		{
-			titleText.text = pattern.displayName;
-			bodyText.text = $"<b>{reason}</b>\n\n {pattern.actionDescription}";
-			return;
-		}
+
 		if (pattern.attack)
 		{
 			ParseAttack(pattern);
-			return;
-		}
-
-		titleText.text = pattern.displayName;
-		if (!string.IsNullOrEmpty(pattern.actionDescriptionFunction))
-		{
-			bodyText.text = ActionTypes.GetDescription(c, pattern);
 		}
 		else
 		{
-			bodyText.text = pattern.actionDescription;
+			titleText.text = pattern.displayName;
+			if (!string.IsNullOrEmpty(pattern.actionDescriptionFunction))
+			{
+				bodyText.text = ActionTypes.GetDescription(c, pattern);
+			}
+			else
+			{
+				if (pattern.actionDescription.Contains("<u>"))
+				{
+					bodyText.gameObject.AddComponent<UnderlinedTextHover>();
+				}
+				bodyText.text = pattern.actionDescription;
+			}
 		}
+
+		if (!string.IsNullOrEmpty(reason))
+		{
+			bodyText.text = $"<color=#881111><b>{reason}</b></color>\n\n{bodyText.text}";
+		}
+		Canvas.ForceUpdateCanvases();
+		LayoutRebuilder.ForceRebuildLayoutImmediate((RectTransform)bodyText.transform.parent);
 	}
 
 	public void ParseAttack(ActionPattern pattern)
 	{
 		titleText.text = owningItem.displayName;
-		string outString = $"<size=20>{SlotDisplay.GetActionKeywords(owningItem, pattern)}</size>";
-		
+		bubbleGenerator.Create(SlotDisplay.GetActionKeywordsAsList(owningItem, pattern));
+		string outString = "";
 		string range = SlotDisplay.GetRangeString(owningItem);
 		string AoE = SlotDisplay.GetAoEString(owningItem);
 		string damage = SlotDisplay.GetDamageString(owningItem);
 		if (AoE != "")
 		{
-			outString += $"\n{range}, {AoE}, {damage}";
+			outString += $"{range}, {AoE},\n{damage}";
 		}
 		else
 		{
-			outString += $"\n{range}, {damage}";
+			outString += $"{range},\n{damage}";
 		}
 		
 		outString += $"\n{owningItem.actions[0].actionDescription}";

@@ -15,20 +15,13 @@ public class MapParser
 	}
 
 	[System.Serializable]
-	public class Deco
-	{
-		public string decoPrefab;
-		public Vector3 rotation;
-	}
-
-	[System.Serializable]
 	public class MapTile
 	{
 		public int x;
 		public int y;
+		public string swatchName;
 		public string tileStateScriptableObjectName;
-		public Deco mainDeco;
-		public Deco subDeco;
+		public int seed;
 	}
 
 	[System.Serializable]
@@ -42,11 +35,7 @@ public class MapParser
 
 	static public Map ParseMap(string file)
 	{
-		if (file == "")
-		{
-			Debug.LogError("File param is empty string");
-		}
-		string str = File.ReadAllText($"Assets/Resources/Maps/{file}");
+		string str = Resources.Load<TextAsset>($"Maps/{file}").text;
 		Map map =  JsonUtility.FromJson<Map>(str);
 		return map;
 	}

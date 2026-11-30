@@ -1,10 +1,7 @@
-using JetBrains.Annotations;
 using System.Collections;
 using System.Collections.Generic;
-using UnityEditor.Search;
 using UnityEngine;
 using UnityEngine.UI;
-using static UnityEditor.Progress;
 
 public class AdvantageSelectionPane : SceneSingleton<AdvantageSelectionPane>
 {
@@ -57,6 +54,7 @@ public class AdvantageSelectionPane : SceneSingleton<AdvantageSelectionPane>
 			GameObject obj = Instantiate(WeaponSlotDisplayPrefab);
 			SlotDisplay weaponDisplay = obj.GetComponent<SlotDisplay>();
 			weaponDisplay.Set(weaponSlotType, s, item);
+			weaponDisplay.setOnClick = true;
 			obj.transform.SetParent(targetWeapon);
 			createdObjects.Add(obj);
 		}
@@ -64,6 +62,11 @@ public class AdvantageSelectionPane : SceneSingleton<AdvantageSelectionPane>
 
 	public void Set()
 	{
+		int curentWeight = 0;
+		foreach (ItemScriptableObject item in CharacterEditor.Instance.currentCharacter.advantages)
+		{
+			curentWeight += item.weight;
+		}
 		SetDisplay();
 		foreach (ItemScriptableObject item in PersistenceManager.Instance.unlockedItems)
 		{
@@ -76,6 +79,10 @@ public class AdvantageSelectionPane : SceneSingleton<AdvantageSelectionPane>
 				continue;
 			}
 			if (CharacterEditor.Instance.currentCharacter.advantages.Contains(item))
+			{
+				continue;
+			}
+			if (curentWeight + item.weight > CharacterEditor.Instance.currentCharacter.characterDefintion.weight)
 			{
 				continue;
 			}
@@ -109,6 +116,11 @@ public class AdvantageSelectionPane : SceneSingleton<AdvantageSelectionPane>
 	public void Hide()
 	{
 		content.SetActive(false);
+	}
+
+	public bool IsShowing()
+	{
+		return content.activeSelf;
 	}
 
 	public void WeaponDisplayClicked(ItemScriptableObject itemScriptableObject, Item item)

@@ -14,14 +14,13 @@ public class ChainStrike : Card
 		Dictionary<Character, Tuple<List<Tile>, Tile>> routes = RouteToAllClosestCharacters(true);
 
 		route = Util.FindSmallestRoute(routes, null);
-		if (route == null)
+		if (route == null || !Util.ShortenPathToMaxRange(route, owningCharacter.characterDefinition.movement + 1))
 		{
 			Debug.Log("No possible route");
 			Finish();
 			return;
 		}
 
-		Util.ShortenPathToMaxRange(route, owningCharacter.characterDefinition.movement + 1);
 
 		litRouteTiles = Util.ExpandPathTiles(route.Item1, owningCharacter);
 		AnimationController.Instance.ShowTiles(litRouteTiles, Tile.OverlayType.PossibleMovement, Route, ReturnFromRoute);
@@ -73,13 +72,13 @@ public class ChainStrike : Card
 		});
 	}
 
-	public static List<CardInstruction> GetCardInstructions(CardScriptableObject scriptableObject)
+	public static List<CardInstruction> GetCardInstructions(CardScriptableObject scriptableObject, Character character )
 	{
 		DisplayGrid.Instance.Clear(11, 8);
 		List<CardInstruction> instructions = new List<CardInstruction>();
 		instructions.Add(new CardInstruction("Move to closest enemy"));
 		instructions.Add(new CardInstruction("Attack adjacent enemy for 1d6 damage"));
-		instructions.Add(new CardInstruction("Paralyze on hit"));
+		instructions.Add(new CardInstruction("<u>Paralyzed</u> on hit"));
 		DisplayGrid.Instance.Show();
 
 		return instructions;

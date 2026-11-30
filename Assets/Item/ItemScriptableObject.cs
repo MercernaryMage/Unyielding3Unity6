@@ -78,6 +78,7 @@ public class ActionPattern
     public bool attack;
     public bool physical;
     public bool ranged;
+    public bool other;
     public int range = 1;
     public int threatRange = 0;
     public int accuracy = 0;
@@ -101,7 +102,11 @@ public class ActionPattern
 	[TextArea]
     public string actionDescription;
 	public string actionDescriptionFunction;
-    public string uniqueName;
+	[TextArea]
+	public string actionMessage;
+	[TextArea]
+	public string fakeActionMessage;
+	public string uniqueName;
     public ActionPattern storedPattern;
     public Character forcedTarget;
     public bool cannotBeUsedOnOthers;

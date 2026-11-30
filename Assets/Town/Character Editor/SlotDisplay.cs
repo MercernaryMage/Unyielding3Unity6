@@ -2,7 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using TMPro;
-using Unity.VisualScripting.Dependencies.Sqlite;
+using Unity.VisualScripting;
 using UnityEngine;
 using UnityEngine.UI;
 using static CharacterScriptableObject;
@@ -21,9 +21,14 @@ public class SlotDisplay : MonoBehaviour
 		public Image itemIcon;
 	}
 
+	public bool setOnClick = false;
+
 	public TextMeshProUGUI slotTypeText;
 
 	public SlotElement normal;
+	public GameObject rulesTextObject;
+
+	public bool clickDisabled;
 
 	WeaponSlotType slotType;
 	WeaponSlot slot;
@@ -59,11 +64,29 @@ public class SlotDisplay : MonoBehaviour
 			normal.stats.text = "";
 			normal.rules.text = "";
 			normal.cost.text = "";
+			rulesTextObject.SetActive(false);
+			normal.rules.gameObject.SetActive(false);
+			normal.itemIcon.sprite = null;
+			normal.itemIcon.enabled = false;
+			((RectTransform)transform).sizeDelta = new Vector2(385, 164);
 		}
 		else
 		{
+			normal.itemIcon.sprite = item.itemImage;
+			normal.itemIcon.enabled = item.itemImage != null;
 			normal.weaponName.text = item.displayName;
-			normal.keywords.text = $"{slotTypeName}, {GetActionKeywords(item, item.actions[0])}";
+			List<string> strings = GetActionKeywordsAsList(item, item.actions[0]);
+			string finalString = "";
+			for (int j = 0; j < strings.Count; ++j)
+			{
+				if (j != 0)
+				{
+					finalString += ", ";
+				}
+				string translated = strings[j];//Util.TranslateKeyword(strings[j]);
+				finalString += $"<u>{translated}</u>";
+			}
+			normal.keywords.text = finalString;
 			//"Range 5, 1d6 + 2";
 			//"Range 20, Blast 1, 2d6"
 			//range, AOE, damage
@@ -87,7 +110,16 @@ public class SlotDisplay : MonoBehaviour
 				normal.stats.text = "";
 				normal.stats.gameObject.SetActive(false);
 			}
-			normal.rules.text = item.actions[0].actionDescription;
+			float height = 164;
+			rulesTextObject.SetActive(item.actions[0].actionDescription != "");
+			normal.rules.gameObject.SetActive(item.actions[0].actionDescription != "");
+			if (item.actions[0].actionDescription != "")
+			{
+				height += 50;
+				
+				normal.rules.text = item.actions[0].actionDescription;
+			}
+			((RectTransform)transform).sizeDelta = new Vector2(385, height);
 			normal.cost.text = $"Cost: {Util.GetCostString(item.actions[0].cost)}";
 			Canvas.ForceUpdateCanvases();
 			LayoutRebuilder.ForceRebuildLayoutImmediate((RectTransform)normal.stats.transform.parent);
@@ -99,17 +131,17 @@ public class SlotDisplay : MonoBehaviour
 		//range, line, cone, threat
 		if (itemScriptable.actions[0].aoeType == ActionPattern.AoEType.Cone)
 		{
-			return $"cone {itemScriptable.actions[0].aoeRange}";
+			return $"Cone {itemScriptable.actions[0].aoeRange}";
 		}
 		if (itemScriptable.actions[0].aoeType == ActionPattern.AoEType.Line)
 		{
-			return $"line {itemScriptable.actions[0].aoeRange}";
+			return $"Line {itemScriptable.actions[0].aoeRange}";
 		}
 		if (itemScriptable.actions[0].threatRange > 1)
 		{
-			return $"threat {itemScriptable.actions[0].threatRange}";
+			return $"<u>Threat {itemScriptable.actions[0].threatRange}</u>";
 		}
-		return $"range {itemScriptable.actions[0].range}";
+		return $"Range {itemScriptable.actions[0].range}";
 	}
 
 	public static string GetAoEString(ItemScriptableObject itemScriptable)
@@ -152,15 +184,48 @@ public class SlotDisplay : MonoBehaviour
 			return itemScriptable.keywords;
 		}
 		string patternKeywords = string.Join(", ", pattern.keywords);
-		return $"{itemScriptable.keywords}, {patternKeywords}";
+		if (itemScriptable.keywords != "")
+		{
+			return $"{itemScriptable.keywords}, {patternKeywords}";
+		}
+		else
+		{
+			return $"{patternKeywords}";
+		}
+	}
+
+	public static List<string> GetActionKeywordsAsList(ItemScriptableObject itemScriptable, ActionPattern pattern)
+	{
+		List<string> keywords = new List<string>();
+		foreach (string keyword in GetActionKeywords(itemScriptable, pattern).Split(','))
+		{
+			string trimmed = keyword.Trim();
+			if (trimmed == "")
+			{
+				continue;
+			}
+			keywords.Add(trimmed);
+		}
+		return keywords;
 	}
 
 	public void SlotClicked(int index)
 	{
+		if (clickDisabled)
+		{
+			return;
+		}
 		if (PersistenceManager.Instance.GetFlag("WeaponSlotsLocked"))
 		{
 			return;
 		}
-		AdvantageSelectionPane.Instance.Set(slotType, slot, item);
+		if (setOnClick)
+		{
+			AdvantageSelectionPane.Instance.WeaponDisplayClicked(item, Item.CreateItem(item));
+		}
+		else
+		{
+			AdvantageSelectionPane.Instance.Set(slotType, slot, item);
+		}
 	}
 }

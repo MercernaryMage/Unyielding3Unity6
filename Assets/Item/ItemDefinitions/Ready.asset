@@ -29,6 +29,7 @@ MonoBehaviour:
     attack: 0
     physical: 0
     ranged: 0
+    other: 1
     range: 0
     threatRange: 0
     accuracy: 0
@@ -39,6 +40,9 @@ MonoBehaviour:
     disqualifierFunc: 
     intParam: 0
     stringParam: 
+    chargeEffectScriptableObject: {fileID: 0}
+    effectScriptableObject: {fileID: 0}
+    hitEffectScriptableObject: {fileID: 0}
     keywords: []
     postActionCommands: []
     postDamageFunctionName: 
@@ -51,8 +55,10 @@ MonoBehaviour:
       targetType: 0
       actionName: 
       disqualiferFunction: 
-    actionDescription: Reloads all weapons and restores all energy.
+    actionDescription: Reloads all weapons and restores all <sprite=1>energy.
     actionDescriptionFunction: 
+    actionMessage: '{0} uses Ready.'
+    fakeActionMessage: 
     uniqueName: 
     forcedTarget: {fileID: 0}
     cannotBeUsedOnOthers: 1

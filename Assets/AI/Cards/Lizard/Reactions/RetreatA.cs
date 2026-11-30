@@ -24,20 +24,7 @@ public class RetreatA : ReactionBase
 
 	public void ReturnFromShowingTiles()
 	{
-		Tuple<int, int> dir = TileGrid.directions[(int)tilesAndDirection.direction];
-		List<Tile> characterOrigin = TileGrid.Instance.FindCharacter(owningCharacter);
-		Tile startTile = characterOrigin[0];
-		List<Tile> trail = Trample.GetTramplePath(owningCharacter, startTile, dir, 4);
-		while (trail.Count > 2)
-		{
-			trail.RemoveAt(1);
-		}
-		TileGrid.Instance.RouteAICharacterToTile(owningCharacter, trail, ReturnFromRoute, false, false);
-	}
-
-	public void ReturnFromRoute()
-	{
-		Trample.DoTrample(owningCharacter, tilesAndDirection, 4, ReturnFromTrample);
+		Trample.DoTrample(owningCharacter, tilesAndDirection, 4, ReturnFromTrample, 6);
 	}
 
 	public void ReturnFromTrample()
@@ -45,12 +32,12 @@ public class RetreatA : ReactionBase
 		BattleController.ReturnControlToPlayer();
 	}
 
-	public static List<CardInstruction> GetCardInstructions(CardScriptableObject scriptableObject)
+	public static List<CardInstruction> GetCardInstructions(CardScriptableObject scriptableObject, Character character )
 	{
 		DisplayGrid.Instance.Clear(12, 8);
 		List<CardInstruction> instructions = new List<CardInstruction>();
 		instructions.Add(new CardInstruction("Move 4 spaces directly away from attacker."));
-		instructions.Add(new CardInstruction("Deal 1d6 damage and stun any character in the way."));
+		instructions.Add(new CardInstruction("Deal 1d6 damage and apply <u>Stunned</u> to any character in the way."));
 		return instructions;
 	}
 }

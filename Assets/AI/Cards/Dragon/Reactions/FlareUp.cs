@@ -42,11 +42,11 @@ public class FlareUp : ReactionBase
 		BattleController.ReturnControlToPlayer();
 	}
 
-	public static List<CardInstruction> GetCardInstructions(CardScriptableObject scriptableObject)
+	public static List<CardInstruction> GetCardInstructions(CardScriptableObject scriptableObject, Character character )
 	{
 		DisplayGrid.Instance.Clear(12, 8);
 		List<CardInstruction> instructions = new List<CardInstruction>();
-		instructions.Add(new CardInstruction($"Deal 2 burning damage to all characters within range {scriptableObject.GetTagIntValue("Range")}"));
+		instructions.Add(new CardInstruction($"Deal 2 <u>Burning</u> damage to all characters within range {scriptableObject.GetTagIntValue("Range")}"));
 		return instructions;
 	}
 }

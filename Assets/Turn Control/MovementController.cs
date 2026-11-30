@@ -14,6 +14,11 @@ public class MovementController : SceneSingleton<MovementController>
 
 	public Tile previousMousedTile;
 
+	bool provoked;
+	List<Character> provokingCharacters = new List<Character>();
+	Tile damageWarningTile;
+	string damageWarningText;
+
 	public void HideMovement()
 	{
 		foreach (Tile tile in currentPossibleTiles)
@@ -25,23 +30,51 @@ public class MovementController : SceneSingleton<MovementController>
 		currentMousedOverTile = null;
 		running = false;
 		movingCharacter = null;
+
+		provoked = false;
+		provokingCharacters.Clear();
+		damageWarningTile = null;
+
+		BattleController.Instance.HideWarnings();
+		BattleController.Instance.HideAoOIndicators();
+	}
+
+	void RefreshWarnings()
+	{
+		BattleController.Instance.HideWarnings();
+		BattleController.Instance.HideAoOIndicators();
+
+		if (provoked && movingCharacter != null)
+		{
+			BattleController.Instance.ShowWarning(TileGrid.Instance.FindCharacter(movingCharacter)[0], "x", "Attack of Opportunity", "This character will be attacked for moving away from adjacent enemies.");
+
+			foreach (Character provokingCharacter in provokingCharacters)
+			{
+				BattleController.Instance.ShowAoOIndicator(provokingCharacter, movingCharacter);
+			}
+		}
+
+		if (damageWarningTile != null)
+		{
+			BattleController.Instance.ShowWarning(damageWarningTile, damageWarningText, "Damage from moving", $"This character will take {damageWarningText} damage from moving.");
+		}
 	}
 
 	public Action onMoveComplete;
 
-    public void ShowMovement(Character character, int rangeLimit = -1)
+    public void ShowMovement(Character character, int rangeLimit = -1, bool includeOwnTiles = false)
 	{
 		HideMovement();
 		running = true;
 		movingCharacter = character;
 		List<Tile> tiles = TileGrid.Instance.FindCharacter(character);
 
-		int range = rangeLimit >= 0 ? Mathf.Min(character.currentMovement, rangeLimit) : character.currentMovement;
+		int range = rangeLimit >= 0 ? rangeLimit : character.currentMovement;
 		List<Tile> inRangeTiles = GetAllTilesInRange(character, range);
 
 		foreach (Tile t in inRangeTiles)
 		{
-			if (t.character == null)
+			if (t.character == null || (includeOwnTiles && t.character == character))
 			{
 				t.ShowOverlay(Tile.OverlayType.PossibleMovement);
 				currentPossibleTiles.Add(t);
@@ -54,9 +87,17 @@ public class MovementController : SceneSingleton<MovementController>
 			currentMousedOverTile.HideOverlay(Tile.OverlayType.PossibleMovement);
 			currentMousedOverTile.ShowOverlay(Tile.OverlayType.Selected);
 		}
+
+		PreviewMovementProvokeMessage provokeMessage = new PreviewMovementProvokeMessage();
+		provokeMessage.movingCharacter = character;
+		MessagePump.Instance.SendMessage(provokeMessage);
+
+		provoked = provokeMessage.provoked;
+		provokingCharacters = provokeMessage.provokingCharacters;
+		RefreshWarnings();
 	}
 
-	List<Tile> GetAllTilesInRange(Character c, int range)
+	public List<Tile> GetAllTilesInRange(Character c, int range)
 	{
 		List<Tile> inRangeTiles = new List<Tile>();
 
@@ -88,15 +129,34 @@ public class MovementController : SceneSingleton<MovementController>
 		{
 			currentMousedOverTile.HideOverlay(Tile.OverlayType.Selected);
 			currentMousedOverTile.ShowOverlay(Tile.OverlayType.PossibleMovement);
+			damageWarningTile = null;
+			RefreshWarnings();
 			currentMousedOverTile = null;
 		}
 		if (!currentPossibleTiles.Contains(t))
 		{
 			return;
-		}	
+		}
 		currentMousedOverTile = t;
 		currentMousedOverTile.ShowOverlay(Tile.OverlayType.Selected);
 		currentMousedOverTile.HideOverlay(Tile.OverlayType.PossibleMovement);
+
+		PathfindingRules rules = new PathfindingRules();
+		rules.allowedToPathThroughAllies = true;
+		List<Tile> route = FindRoute(movingCharacter, t, 0, rules);
+		int tilesMoved = route != null ? route.Count - 1 : 0;
+
+		PreviewMovementDamageMessage previewMessage = new PreviewMovementDamageMessage();
+		previewMessage.movingCharacter = movingCharacter;
+		previewMessage.tilesMoved = tilesMoved;
+		MessagePump.Instance.SendMessage(previewMessage);
+
+		if (previewMessage.damage > 0)
+		{
+			damageWarningTile = t;
+			damageWarningText = previewMessage.damage.ToString();
+			RefreshWarnings();
+		}
 	}
 
 	public void MouseExitTile(Tile t)
@@ -107,6 +167,8 @@ public class MovementController : SceneSingleton<MovementController>
 			{
 				currentMousedOverTile.HideOverlay(Tile.OverlayType.Selected);
 				currentMousedOverTile.ShowOverlay(Tile.OverlayType.PossibleMovement);
+				damageWarningTile = null;
+				RefreshWarnings();
 				currentMousedOverTile = null;
 			}
 		}
@@ -132,8 +194,10 @@ public class MovementController : SceneSingleton<MovementController>
 	//player moving
 	public void MoveCharacter(Tile t, Action movementCompleteCallback = null)
 	{
-		movingCharacter.canUseCumbersome = false;
-		TileGrid.Instance.ClearOutlines();
+		if (onMoveComplete == null)
+		{
+			movingCharacter.canUseCumbersome = false;
+		}		
 		CharacterStartMovementMessage characterStartMovementMessage = new CharacterStartMovementMessage();
 		characterStartMovementMessage.movingCharacter = movingCharacter;
 		characterStartMovementMessage.provokeTriggers = onMoveComplete == null;
@@ -174,8 +238,11 @@ public class MovementController : SceneSingleton<MovementController>
 		PathfindingRules pathfindingRules = new PathfindingRules();
 		pathfindingRules.allowedToPathThroughAllies = true;
 		List<Tile> route = FindRoute(oldMovingCharacter, t, 0, pathfindingRules);
-		//oldMovingCharacter.currentMovement -= (route.Count - 1);
-		oldMovingCharacter.currentMovement = 0;
+		if (stepCallback == null)
+		{
+			oldMovingCharacter.currentMovement = 0;
+		}
+		
 		PathFollower pathFollower = oldMovingCharacter.token.gameObject.AddComponent<PathFollower>();
 		pathFollower.Set(oldMovingCharacter, route, () =>
 		{
@@ -202,6 +269,7 @@ public class MovementController : SceneSingleton<MovementController>
 				movementCompleteCallback();
 			}
 			FinishMovement(stepCallback);
+			ImposedControl.Instance.Run();
 		}, true);
 	}
 
@@ -218,24 +286,28 @@ public class MovementController : SceneSingleton<MovementController>
 		public bool allowedToPathThroughAllies;
 	}
 
-
-	public List<Tile> FindRoute(Character c, Tile destination, int offsetIndex, PathfindingRules rules)
+	public List<Tile> FindRoute(Character c, Tile destination, int offsetIndex, PathfindingRules rules, int movement = -1)
 	{
 		List<Tile> startingTiles = TileGrid.Instance.FindCharacter(c);
 		Tile startingTile = startingTiles[0];
-		List<Tuple<List<Tile>,int>> openList = new List<Tuple<List<Tile>, int>>();
+		List<Tuple<List<Tile>, int, bool>> openList = new List<Tuple<List<Tile>, int, bool>>();
 		List<Tile> closestList = new List<Tile>();
 
 
-		Tuple<List<Tile>, int> firstNode = new Tuple<List<Tile>, int>(new List<Tile>() {startingTile },0);
+		Tuple<List<Tile>, int, bool> firstNode = new Tuple<List<Tile>, int, bool>(new List<Tile>() { startingTile }, 0, false);
 
 		openList.Add(firstNode);
-		while(openList.Count > 0)
+		while (openList.Count > 0)
 		{
 			List<Tile> currentTileRoute = openList[0].Item1;
+			bool currentCanStop = openList[0].Item3;
 			openList.RemoveAt(0);
 			if (currentTileRoute[0] == destination)
 			{
+				if (movement != -1 && currentTileRoute.Count > 1 && !currentCanStop)
+				{
+					continue;
+				}
 				currentTileRoute.Reverse();
 				return currentTileRoute;
 			}
@@ -253,6 +325,7 @@ public class MovementController : SceneSingleton<MovementController>
 				}
 				List<Tile> fitTilesAtLocation = TileGrid.Instance.WhatTilesWouldCharacterTake(c, trueTile);
 				bool fail = false;
+				bool occupied = false;
 				if (fitTilesAtLocation == null)
 				{
 					continue;
@@ -261,12 +334,16 @@ public class MovementController : SceneSingleton<MovementController>
 				{
 					if (fitTileAtLocation == null ||
 						!fitTileAtLocation.tileScriptableObject.enterable ||
-						(fitTileAtLocation.character && 
+						(fitTileAtLocation.character &&
 						fitTileAtLocation.character.hero != c.hero) ||
 						(fitTileAtLocation.character && !rules.allowedToPathThroughAllies))
 					{
 						fail = true;
 						break;
+					}
+					if (fitTileAtLocation.character && fitTileAtLocation.character != c)
+					{
+						occupied = true;
 					}
 				}
 				if (fail)
@@ -278,18 +355,19 @@ public class MovementController : SceneSingleton<MovementController>
 
 				List<Tile> route = new List<Tile>(currentTileRoute);
 				route.Insert(0, adjacentTile);
+				int steps = route.Count - 1;
+				bool canStop = currentCanStop || (steps <= movement && !occupied);
+				if (movement != -1 && !canStop && steps >= movement && adjacentTile.character != c)
+				{
+					continue;
+				}
 				int distance = TileGrid.Distance(adjacentTile, destination);
-				
-				openList.Add(new Tuple<List<Tile>, int>(route, distance));
+
+				openList.Add(new Tuple<List<Tile>, int, bool>(route, distance, canStop));
 			}
 			openList = openList.OrderBy(o => o.Item2).ToList();
 		}
 
 		return null;
-	}
-
-	private void Update()
-	{
-		
 	}
 }

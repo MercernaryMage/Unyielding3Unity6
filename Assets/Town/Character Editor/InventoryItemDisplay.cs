@@ -1,17 +1,16 @@
 using System.Collections;
 using System.Collections.Generic;
 using TMPro;
-using UnityEditor.U2D.Animation;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
-using static UnityEditor.Progress;
 
-public class InventoryItemDisplay : MonoBehaviour, IPointerClickHandler
+public class InventoryItemDisplay : MonoBehaviour
 {
-    public Image itemIcon;
-    public TextMeshProUGUI itemName;
+	public Image itemIcon;
+	public TextMeshProUGUI itemName;
 	public TextMeshProUGUI itemDescription;
+	public TextMeshProUGUI itemCost;
 	public GameObject deleteButton;
 	bool inInventory;
 	ItemScriptableObject item;
@@ -24,18 +23,32 @@ public class InventoryItemDisplay : MonoBehaviour, IPointerClickHandler
 		{
 			deleteButton.SetActive(false);
 		}
+		else
+		{
+			UYButton uyButton = GetComponent<UYButton>();
+            if (uyButton)
+            {
+				Destroy(uyButton);
+            }
+        }
 		if (PersistenceManager.Instance.GetFlag("AdvantagesLocked") == true)
 		{
 			deleteButton.SetActive(false);
 		}
 		itemIcon.sprite = item.itemImage;
 		itemName.text = item.displayName;
+		itemCost.text = item.weight.ToString();
 		string charges = "";
 		if (item.charges > 0)
 		{
-			charges = $" {item.charges} {Util.Pluralize(item.charges, "charge")}";	
+			charges = $" {item.charges} {Util.Pluralize(item.charges, "charge")}";
+			itemDescription.text = $"{charges}\n{item.actions[0].actionDescription}";
 		}
-		itemDescription.text = $"{item.weight} weight{charges}\n{item.actions[0].actionDescription}";
+		else
+		{
+			itemDescription.text = $"{item.actions[0].actionDescription}";
+		}
+
 	}
 
 	public void Remove()
@@ -43,13 +56,18 @@ public class InventoryItemDisplay : MonoBehaviour, IPointerClickHandler
 		CharacterEditor.Instance.RemoveItemFromInventory(item);
 	}
 
-	public void OnPointerClick(PointerEventData eventData)
+	public void Click()
 	{
-		if (inInventory) 
+		if (CharacterEditor.Instance == null)
+		{
+			return;
+		}
+		if (inInventory)
 		{
 			return;
 		}
 		CharacterEditor.Instance.AddItemToInventory(item);
-		AdvantageSelectionPane.Instance.RemoveGameObject(gameObject);
+		AdvantageSelectionPane.Instance.Set();
+		GenericTooltip.Instance.Hide();
 	}
 }

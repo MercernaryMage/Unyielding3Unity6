@@ -12,13 +12,12 @@ public class Engage : Card
         Dictionary<Character, Tuple<List<Tile>, Tile>> routes = RouteToAllClosestCharacters(true);
         route = Util.FindSmallestRoute(routes, null);
 
-        if (route == null)
+        if (route == null || !Util.ShortenPathToMaxRange(route, owningCharacter.characterDefinition.movement + 1))
         {
             Finish();
             return;
         }
 
-        Util.ShortenPathToMaxRange(route, owningCharacter.characterDefinition.movement + 1);
         litRouteTiles = Util.ExpandPathTiles(route.Item1, owningCharacter);
         AnimationController.Instance.ShowTiles(litRouteTiles, Tile.OverlayType.PossibleMovement, ReturnFromShowingTiles, ReturnFromRoute);
     }
@@ -37,7 +36,7 @@ public class Engage : Card
 
         foreach (Tile t in TileGrid.Instance.GetAllAdjacentTilesToCharacter(owningCharacter))
         {
-            if (t.character != null && t.character.hero && !t.character.IsDowned())
+            if (t.character != null && t.character.hero && !t.character.IsRecovering())
             {
                 t.character.AddStatusEffect(typeof(Jammed), null);
             }
@@ -48,13 +47,13 @@ public class Engage : Card
         Finish();
     }
 
-    public static List<CardInstruction> GetCardInstructions(CardScriptableObject scriptableObject)
+    public static List<CardInstruction> GetCardInstructions(CardScriptableObject scriptableObject, Character character )
     {
         DisplayGrid.Instance.Clear(11, 8);
         List<CardInstruction> instructions = new List<CardInstruction>();
         instructions.Add(new CardInstruction("Move toward closest enemy"));
-        instructions.Add(new CardInstruction("Give adjacent enemies Jammed"));
-        instructions.Add(new CardInstruction("Give self Waiting"));
+        instructions.Add(new CardInstruction("Give adjacent enemies <u>Jammed</u>"));
+        instructions.Add(new CardInstruction("Give self <u>Waiting</u>"));
         DisplayGrid.Instance.Show();
         return instructions;
     }

@@ -19,14 +19,13 @@ public class Chop : Card
 		Dictionary<Character, Tuple<List<Tile>, Tile>> routes = RouteToAllClosestCharacters(true);
 
 		route = Util.FindSmallestRoute(routes, null);
-		if (route == null)
+		if (route == null || !Util.ShortenPathToMaxRange(route, owningCharacter.characterDefinition.movement + 1))
 		{
 			Debug.Log("No possible route");
 			Finish();
 			return;
 		}
 
-		Util.ShortenPathToMaxRange(route, owningCharacter.characterDefinition.movement + 1);
 
 		startTile = TileGrid.Instance.FindCharacter(owningCharacter)[0];
 
@@ -65,7 +64,7 @@ public class Chop : Card
 			{
 				if (t.character && t.character.hero)
 				{
-					ActionController.Instance.AttackCharacter(t.character, owningCharacter, new ActionController.AttackProfile(1, 6, 0));
+					ActionController.Instance.AttackCharacter(t.character, owningCharacter, new ActionController.AttackProfile(1, GetIntValue("Damage"), 0));
 				}
 				t.HideOverlay(Tile.OverlayType.PossibleAttck);
 			}
@@ -80,7 +79,7 @@ public class Chop : Card
 		return null;
 	}
 
-	public static List<CardInstruction> GetCardInstructions(CardScriptableObject scriptableObject)
+	public static List<CardInstruction> GetCardInstructions(CardScriptableObject scriptableObject, Character character )
 	{
 		DisplayGrid.Instance.Clear(11, 8);
 		List<CardInstruction> instructions = new List<CardInstruction>();

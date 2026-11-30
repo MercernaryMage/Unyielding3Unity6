@@ -1,0 +1,25 @@
+Finish recap!!!!
+	//0B4346 player
+	//A03831 enemy
+	//8E5911 card
+
+isolated warning
+	Delete effect
+	change art to be excalmation marks
+
+Deck view for enemies
+
+Victory and defeat screens
+
+Sound effects
+
+music
+effects
+Story?
+	What story?
+	5 sets + 4 town trips
+
+End demo
+	Feature list
+Saving and loading
+Launch page

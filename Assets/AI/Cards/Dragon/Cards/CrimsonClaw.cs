@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using UnityEditor.PackageManager.Requests;
 using UnityEngine;
 
 public class CrimsonClaw : Card
@@ -34,12 +33,11 @@ public class CrimsonClaw : Card
 			KeyValuePair<Character, Tuple<List<Tile>, Tile>> closest = Util.FindSmallestRoutePair(routes, null);
 			target = closest.Key;
 			route = closest.Value;
-			if (route == null)
+			if (route == null || !Util.ShortenPathToMaxRange(route, maxRange))
 			{
 				Finish();
 				return;
 			}
-			Util.ShortenPathToMaxRange(route, maxRange);
 		}
 
 		litRouteTiles = Util.ExpandPathTiles(route.Item1, owningCharacter);
@@ -58,7 +56,7 @@ public class CrimsonClaw : Card
 			t.HideOverlay(Tile.OverlayType.PossibleMovement);
 		}
 		tilesAndDirection = null;
-		if (target != null && target.alive && !target.IsDowned())
+		if (target != null && target.alive && !target.IsRecovering())
 		{
 			tilesAndDirection = TemplateLibrary.Instance.ChopTargetingTowardCharacter(owningCharacter, target);
 		}
@@ -102,14 +100,14 @@ public class CrimsonClaw : Card
 		});
 	}
 
-	public static List<CardInstruction> GetCardInstructions(CardScriptableObject scriptableObject)
+	public static List<CardInstruction> GetCardInstructions(CardScriptableObject scriptableObject, Character character )
 	{
 		DisplayGrid.Instance.Clear(11, 8);
 		List<CardInstruction> instructions = new List<CardInstruction>();
 		instructions.Add(new CardInstruction("Move to farthest reachable enemy"));
 		instructions.Add(new CardInstruction("Hit enemies in chop pattern"));
 		instructions.Add(new CardInstruction());
-		instructions.Add(new CardInstruction("Deal 1d6 burning damage to each target"));
+		instructions.Add(new CardInstruction("Deal 1d6 <u>Burning</u> damage to each target"));
 		DisplayGrid.Instance.Add(DisplayGrid.DisplayGridObject.Size1Enemy, DisplayGrid.DisplayGridDirection.South, 5, 4);
 		DisplayGrid.Instance.Add(DisplayGrid.DisplayGridObject.EffectedTile, new List<Tuple<int, int>>()
 		{

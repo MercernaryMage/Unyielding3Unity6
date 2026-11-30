@@ -4,8 +4,9 @@ using UnityEngine;
 
 public class DebugStartup : MonoBehaviour
 {
-	public static bool init = false;
 
+	public static bool init = false;
+#if UNITY_EDITOR
 	public bool applyOverride;
 	public List<CharacterOverrideSetup> overrideSetups;
 	public List<ItemScriptableObject> unlockedItems;
@@ -31,5 +32,5 @@ public class DebugStartup : MonoBehaviour
 		}
 	}
 
-	
+#endif
 }

@@ -28,13 +28,12 @@ public class Impale : Card
 			}
 		}
 
-		if (route == null)
+		if (route == null || !Util.ShortenPathToMaxRange(route, owningCharacter.characterDefinition.movement + 1))
 		{
 			Finish();
 			return;
 		}
 
-		Util.ShortenPathToMaxRange(route, owningCharacter.characterDefinition.movement + 1);
 		litRouteTiles = Util.ExpandPathTiles(route.Item1, owningCharacter);
 		AnimationController.Instance.ShowTiles(litRouteTiles, Tile.OverlayType.PossibleMovement, ReturnFromShowingMovementTiles, ReturnFromRoute);
 	}
@@ -75,7 +74,7 @@ public class Impale : Card
 					{
 						t.character.armor = 0;
 					};
-					ActionController.Instance.AttackCharacter(t.character, owningCharacter, new AttackProfile(1, 6, 0));
+					ActionController.Instance.AttackCharacter(t.character, owningCharacter, attackProfile);
 				}
 				t.HideOverlay(Tile.OverlayType.PossibleAttck);
 			}
@@ -84,7 +83,7 @@ public class Impale : Card
 		});
 	}
 
-	public static List<CardInstruction> GetCardInstructions(CardScriptableObject scriptableObject)
+	public static List<CardInstruction> GetCardInstructions(CardScriptableObject scriptableObject, Character character )
 	{
 		DisplayGrid.Instance.Clear(11, 8);
 		List<CardInstruction> instructions = new List<CardInstruction>();

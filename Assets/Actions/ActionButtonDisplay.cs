@@ -8,6 +8,8 @@ using static ActionPattern;
 
 public class ActionButtonDisplay : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
 {
+	public Sprite disabledSprite;
+	public Image cardBG;
 	public Image icon;
 
 	public TextMeshProUGUI actionCost;
@@ -17,8 +19,6 @@ public class ActionButtonDisplay : MonoBehaviour, IPointerEnterHandler, IPointer
 	public GameObject actionObject;
 	public GameObject energyObject;
 	public GameObject movementObject;
-
-	public GameObject disabledGraphic;
 
 	public List<GameObject> charges;
 
@@ -38,8 +38,11 @@ public class ActionButtonDisplay : MonoBehaviour, IPointerEnterHandler, IPointer
 
 	public ActionToolTip actionToolTip;
 	bool usable;
+	List<string> warnings;
 
-    public void Set(Character c, ActionPattern p, Item i, bool u, string unusableReason, int targetedActionIndex)
+	int outlineId = -1;
+
+    public void Set(Character c, ActionPattern p, Item i, bool u, string unusableReason, int targetedActionIndex, List<string> w)
 	{
 		owningCharacter = c;
 		pattern = p;
@@ -47,6 +50,7 @@ public class ActionButtonDisplay : MonoBehaviour, IPointerEnterHandler, IPointer
 		uniqueName = p.uniqueName;
 		usable = u;
 		this.targetedActionIndex = targetedActionIndex;
+		warnings = w;
 		if (p.cost.actions > 0)
 		{
 			actionObject.SetActive(true);
@@ -72,7 +76,7 @@ public class ActionButtonDisplay : MonoBehaviour, IPointerEnterHandler, IPointer
 
 		if (!usable)
 		{
-			disabledGraphic.SetActive(true);
+			cardBG.sprite = disabledSprite;
 			reason = unusableReason;
 		}
 	}
@@ -83,11 +87,12 @@ public class ActionButtonDisplay : MonoBehaviour, IPointerEnterHandler, IPointer
 		{
 			return;
 		}
-		if (ActionController.Instance.running)
+		if (!ActionController.Instance.TryCancelPendingAction())
 		{
 			return;
 		}
 		MovementController.Instance.HideMovement();
+		HideOutline();
 		if (pattern.attack)
 		{
 			if (owningItem.itemDefinition.keywords.ContainsIgnoreCase("Step"))
@@ -105,7 +110,7 @@ public class ActionButtonDisplay : MonoBehaviour, IPointerEnterHandler, IPointer
 			{
 				owningItem.used = true;
 				ActionTypes.DoInstantAction(owningCharacter, pattern);
-				HeroDisplayRouter.Instance.mainDisplay.UpdateWithLastCharacter();
+				UIController.Instance.UpdateWithLastCharacter();
 			}
 			else
 			{
@@ -134,8 +139,13 @@ public class ActionButtonDisplay : MonoBehaviour, IPointerEnterHandler, IPointer
 		needsExit = true;
 		//if (!string.IsNullOrEmpty(pattern.actionDescription) || !string.IsNullOrEmpty(pattern.actionDescriptionFunction))
 		{
+			string message = reason;
+			if (string.IsNullOrEmpty(message) && warnings != null && warnings.Count > 0)
+			{
+				message = warnings[0];
+			}
 			actionToolTip.gameObject.SetActive(true);
-			actionToolTip.Set(owningCharacter, pattern, reason, owningItem.itemDefinition);
+			actionToolTip.Set(owningCharacter, pattern, message, usable, owningItem.itemDefinition);
 		}
 		OutlineTilesInRange();
 	}
@@ -146,14 +156,32 @@ public class ActionButtonDisplay : MonoBehaviour, IPointerEnterHandler, IPointer
 		{
 			actionToolTip.gameObject.SetActive(false);
 			needsExit = false;
-			TileGrid.Instance.ClearOutlines();
+			HideOutline();
+		}
+	}
+
+	void HideOutline()
+	{
+		if (outlineId != -1)
+		{
+			OutlineManager.Instance.Destroy(outlineId);
+			outlineId = -1;
 		}
 	}
 
 	void OutlineTilesInRange()
 	{
+		if (!usable)
+		{
+			return;
+		}
 		if (owningCharacter.token.gameObject.GetComponent<PathFollower>() != null)
 		{
+			return;
+		}
+		if (pattern.useInstantAction && pattern.instantAction.actionName == "Dash")
+		{
+			OutlineFullMovementTiles();
 			return;
 		}
 		if (pattern.aoeType == ActionPattern.AoEType.Cone)
@@ -175,13 +203,43 @@ public class ActionButtonDisplay : MonoBehaviour, IPointerEnterHandler, IPointer
 				{
 					continue;
 				}
+				if (!TileGrid.Instance.DoesTileHaveLOSToTile(startingTile, t))
+				{
+					continue;
+				}
 				if (!inRangeTiles.Contains(t))
 				{
 					inRangeTiles.Add(t);
 				}
 			}
 		}
-		TileGrid.Instance.OutlineTiles(inRangeTiles);
+		HideOutline();
+		outlineId = OutlineManager.Instance.Create(inRangeTiles, Util.HexToColor("F1C601"));
+	}
+
+	void OutlineFullMovementTiles()
+	{
+		int fullMovement = owningCharacter.movementMax;
+		if (owningCharacter.ShouldHaveHalfMovement())
+		{
+			fullMovement = Mathf.Max(1, fullMovement / 2);
+		}
+
+		List<Tile> movableTiles = new List<Tile>();
+		foreach (Tile t in MovementController.Instance.GetAllTilesInRange(owningCharacter, fullMovement))
+		{
+			if (t.character != null)
+			{
+				continue;
+			}
+			if (t.tileScriptableObject != null && t.tileScriptableObject.empty)
+			{
+				continue;
+			}
+			movableTiles.Add(t);
+		}
+		HideOutline();
+		outlineId = OutlineManager.Instance.Create(movableTiles, Util.HexToColor("202080"));
 	}
 
 	void OutlineConeTiles()
@@ -202,6 +260,7 @@ public class ActionButtonDisplay : MonoBehaviour, IPointerEnterHandler, IPointer
 				}
 			}
 		}
-		TileGrid.Instance.OutlineTiles(coneTiles);
+		HideOutline();
+		outlineId = OutlineManager.Instance.Create(coneTiles, Util.HexToColor("802020"));
 	}
 }

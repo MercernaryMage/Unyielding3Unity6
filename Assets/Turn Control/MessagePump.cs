@@ -25,7 +25,15 @@ public enum MessageType
 	CharacterFinishedMoving,
 	CardStart,
 	CombatStart,
-	CharacterTakingBurnDamage
+	CharacterTakingBurnDamage,
+	CharacterKnockbackFinished,
+	GetWarningForAction,
+	PreviewMovementDamage,
+	PreviewMovementProvoke,
+	PreviewAttackWarning,
+	CharacterDied,
+	CharacterHit,
+	StatusEffectRemoved
 }
 
 public class Message
@@ -36,6 +44,7 @@ public class Message
 public class CharacterEndTurnMessage : Message
 {
 	public Character character;
+	public List<System.Action> actions = new List<System.Action>();
 	public CharacterEndTurnMessage()
 	{
 		messageType = MessageType.CharcterEndTurn;
@@ -64,6 +73,7 @@ public class CharacterAttackingMessage : Message
 	public ActionPattern pattern;
 	public string accuracyString;
 	public bool backstab;
+	public bool ranged;
 
 	public CharacterAttackingMessage()
 	{
@@ -88,6 +98,17 @@ public class CharacterMissMessage : Message
 	public CharacterMissMessage()
 	{
 		messageType = MessageType.CharacterMiss;
+	}
+}
+
+public class CharacterHitMessage : Message
+{
+	public Character attacker;
+	public Character defender;
+
+	public CharacterHitMessage()
+	{
+		messageType = MessageType.CharacterHit;
 	}
 }
 
@@ -233,6 +254,104 @@ public class CharacterTakingBurnDamageMessage : Message
 	}
 }
 
+public class CharacterKnockbackFinishMessage : Message
+{
+	public Character knockedBackCharacter;
+
+	public CharacterKnockbackFinishMessage()
+	{
+		messageType = MessageType.CharacterKnockbackFinished;
+	}
+
+}
+
+public class GetWarningForActionMessage : Message
+{
+	public Character character;
+	public ActionPattern actionPattern;
+	public List<string> warnings = new List<string>();
+
+	public GetWarningForActionMessage()
+	{
+		messageType = MessageType.GetWarningForAction;
+	}
+}
+
+public class PreviewMovementDamageMessage : Message
+{
+	public Character movingCharacter;
+	public int tilesMoved;
+	public int damage;
+
+	public PreviewMovementDamageMessage()
+	{
+		messageType = MessageType.PreviewMovementDamage;
+	}
+}
+
+public class PreviewMovementProvokeMessage : Message
+{
+	public Character movingCharacter;
+	public bool provoked;
+	public List<Character> provokingCharacters = new List<Character>();
+
+	public PreviewMovementProvokeMessage()
+	{
+		messageType = MessageType.PreviewMovementProvoke;
+	}
+}
+
+public class CharacterWarning
+{
+	public Character character;
+	public string warning;
+	public string tooltipTitle;
+	public string tooltipText;	
+}
+
+public class PreviewAttackWarningMessage : Message
+{
+	public Character attackingCharacter;
+	public List<Character> possibleTargets = new List<Character>();
+	public List<CharacterWarning> warnings = new List<CharacterWarning>();
+
+	public PreviewAttackWarningMessage()
+	{
+		messageType = MessageType.PreviewAttackWarning;
+	}
+
+	public void AddWarning(Character character, string warning, string tooltipTitle, string tooltipText)
+	{
+		CharacterWarning characterWarning = new CharacterWarning();
+		characterWarning.character = character;
+		characterWarning.warning = warning;
+		characterWarning.tooltipTitle = tooltipTitle;
+		characterWarning.tooltipText = tooltipText;
+		warnings.Add(characterWarning);
+	}
+}
+
+public class CharacterDiedMessage : Message
+{
+	public Character character;
+
+	public CharacterDiedMessage()
+	{
+		messageType = MessageType.CharacterDied;
+	}
+}
+
+public class StatusEffectRemovedMessage : Message
+{
+	public Character character;
+	public StatusEffect effect;
+
+	public StatusEffectRemovedMessage()
+	{
+		messageType = MessageType.StatusEffectRemoved;
+	}
+}
+
 public class MessagePump : SceneSingleton<MessagePump>
 {
     List<IMessageReceiver> listeners = new List<IMessageReceiver>();
@@ -249,7 +368,7 @@ public class MessagePump : SceneSingleton<MessagePump>
 
 	public void SendMessage(Message message)
 	{
-		foreach (IMessageReceiver receiver in listeners)
+		foreach (IMessageReceiver receiver in new List<IMessageReceiver>(listeners))
 		{
 			receiver.ReceiveMessage(message);
 		}

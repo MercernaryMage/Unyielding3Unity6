@@ -17,6 +17,10 @@ public class Overlay : MonoBehaviour
 			}
 			else
 			{
+				if (IsWarning(i))
+				{
+					continue;
+				}
 				overlays[i].SetActive(false);
 			}
 		}
@@ -26,7 +30,26 @@ public class Overlay : MonoBehaviour
 	{
 		for (int i = 0; i < overlays.Count; ++i)
 		{
+			if (IsWarning(i))
+			{
+				continue;
+			}
 			overlays[i].SetActive(false);
 		}
+	}
+
+	bool IsWarning(int index)
+	{
+		return index == (int)Tile.OverlayType.TileWarning || index == (int)Tile.OverlayType.TileWarningFollow;
+	}
+
+	public void TurnOffWarning(Tile.OverlayType type)
+	{
+		overlays[(int)type].SetActive(false);
+	}
+
+	public void SetFlicker(bool on)
+	{
+		GetComponent<OverlayFlicker>().enabled = on;
 	}
 }

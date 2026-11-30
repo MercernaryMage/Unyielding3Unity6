@@ -6,7 +6,7 @@ using UnityEngine.UIElements;
 using static MapParser;
 using static Util;
 
-public class MapBuilder : MonoBehaviour
+public class MapBuilder : SceneSingleton<MapBuilder>
 {
 	public GameObject root;
 	public GameObject tilePrefab;
@@ -15,6 +15,10 @@ public class MapBuilder : MonoBehaviour
 	public Transform props;
 	public GameObject foundationPrefab;
 	public GameObject outlinePrefab;
+	public bool useDebugMap;
+	public string lastMapFunc;
+	public string DebugMap;
+	public string DebugConfiguration;
 
 	static bool needsInit = true;
 	static Dictionary<string, int> enemyNameCounts = new Dictionary<string, int>();
@@ -33,7 +37,6 @@ public class MapBuilder : MonoBehaviour
 			{
 				FlowControl.currentLevel = startLevel;
 			}
-
 		}
 	}
 
@@ -42,12 +45,31 @@ public class MapBuilder : MonoBehaviour
 		enemyNameCounts.Clear();
 		LevelConfiguration levelConfiguration = GetLevelConfiguration(FlowControl.currentLevel);
 
-		for (int i = 0; i < levelConfiguration.players.Count; ++i)
+		if (levelConfiguration.players.Count <= 4)
 		{
-			PlaceHero(levelConfiguration.players[i].x,
-				levelConfiguration.players[i].y,
-				PersistenceManager.Instance.currentTeam[i],
-				(Direction)levelConfiguration.players[i].facing);
+			for (int i = 0; i < levelConfiguration.players.Count; ++i)
+			{
+				PlaceHero(levelConfiguration.players[i].x,
+					levelConfiguration.players[i].y,
+					PersistenceManager.Instance.currentTeam[i],
+					(Direction)levelConfiguration.players[i].facing);
+			}
+		}
+		else
+		{
+			Dictionary<Tile, Direction> tiles = new Dictionary<Tile, Direction>();
+			for (int i = 0; i < levelConfiguration.players.Count; ++i)
+			{
+				int x = levelConfiguration.players[i].x;
+				int y = levelConfiguration.players[i].y;
+				Tile t = TileGrid.Instance.GetTile(x, y);
+				if (t == null || tiles.ContainsKey(t))
+				{
+					continue;
+				}
+				tiles[t] = (Direction)levelConfiguration.players[i].facing;
+			}
+			BattleController.Instance.SetPlacementTiles(tiles);
 		}
 
 		for (int i = 0; i < levelConfiguration.enemies.Count; ++i)
@@ -65,12 +87,19 @@ public class MapBuilder : MonoBehaviour
 
 
 
-		List<Character> characters = new List<Character>();
-		characters.AddRange(BattleController.Instance.heroes);
-		characters.AddRange(BattleController.Instance.enemies);
-		TurnControl.Instance.AddCharacters(characters);
+		if (levelConfiguration.players.Count <= 4)
+		{
+			List<Character> characters = new List<Character>();
+			characters.AddRange(BattleController.Instance.heroes);
+			characters.AddRange(BattleController.Instance.enemies);
+			TurnControl.Instance.AddCharacters(characters);
 
-		BattleController.playerHasControl = true;
+			BattleController.playerHasControl = true;
+		}
+		else
+		{
+			BattleController.Instance.doingPlacement = true;
+		}
 		BattleController.Instance.RequestRunDuckers();
 	}
 
@@ -176,15 +205,19 @@ public class MapBuilder : MonoBehaviour
 	void Run()
 	{
 		LevelConfiguration levelConfiguration = GetLevelConfiguration(FlowControl.currentLevel);
-		MapSetScriptableObject mapSet = Resources.Load<MapSetScriptableObject>($"MapSets/{FlowControl.mapSetName}");
 		MapParser.Map map;
-		if (FlowControl.currentLevel >= 0)
+		if (UsingDebugLevel())
 		{
+			map = MapParser.ParseMap(DebugMap);
+		}
+		else if (FlowControl.currentLevel >= 0)
+		{
+			MapSetScriptableObject mapSet = Resources.Load<MapSetScriptableObject>($"MapSets/{FlowControl.mapSetName}");
 			map = MapParser.ParseMap(mapSet.maps[FlowControl.currentLevel]);
 		}
 		else
 		{
-			map = MapParser.ParseMap("TestMap4.txt");
+			map = MapParser.ParseMap("Playground");
 		}
 		float tileScale = 1.5f;
 		List<Tile> tiles = new List<Tile>();
@@ -198,8 +231,8 @@ public class MapBuilder : MonoBehaviour
 				obj.transform.localPosition = new Vector3(x * (tileScale + .75f), 0, y * (tileScale + .75f));
 
 				MapTile mapTile = map.mapTiles[x + y * map.width];
-				string prefabName = mapTile.mainDeco.decoPrefab;
-				GameObject tileObj = Instantiate(TileRepository.Instance.GetExactTile(prefabName).gameObject);
+				SwatchScriptableObject swatch = SwatchRepository.Instance.GetExactSwatch(mapTile.swatchName);
+				GameObject tileObj = Instantiate(swatch.prefab0);
 				Tile t = tileObj.GetComponent<Tile>();
 				t.name = $"{x}, {y} tile";
 
@@ -210,16 +243,8 @@ public class MapBuilder : MonoBehaviour
 				tileObj.transform.localScale = new Vector3(tileScale, .1f, tileScale);
 				tileObj.transform.localPosition = Vector3.zero;
 
-				if (mapTile.subDeco.decoPrefab != "")
-				{
-					Deco deco = mapTile.subDeco;
-
-					GameObject subDeco = Instantiate(PropRepository.Instance.GetProp(deco.decoPrefab));
-					subDeco.transform.SetParent(tileObj.transform);
-					subDeco.transform.localPosition = Vector3.zero;
-					subDeco.transform.eulerAngles = deco.rotation;
-					t.decos.Add(subDeco);
-				}
+				AddDeco(swatch.prefab1, tileObj, t);
+				AddDeco(swatch.prefab2, tileObj, t);
 
 				GameObject overlay = Instantiate(overlayPrefab);
 				overlay.transform.SetParent(obj.transform);
@@ -238,6 +263,13 @@ public class MapBuilder : MonoBehaviour
 				outline.transform.localScale = new Vector3(1.5f, 15, 1.5f);
 				t.outline = outline;
 
+				System.Random rand = new System.Random(mapTile.seed);
+				AutoDecorator[] autoDecs =  obj.GetComponentsInChildren<AutoDecorator>();
+				foreach (AutoDecorator autoDec in autoDecs)
+				{
+					autoDec.Set(rand);
+				}
+
 				t.Init(x, y, tileObj, overlay);
 				tiles.Add(t);
 			}
@@ -250,34 +282,59 @@ public class MapBuilder : MonoBehaviour
 		foreach (MapParser.Prop prop in map.props)
 		{
 			GameObject obj = Instantiate(PropRepository.Instance.GetProp(prop.propName));
+			obj.name = prop.propName;
 			obj.transform.SetParent(props);
 			obj.transform.localPosition = prop.position;
-			obj.transform.eulerAngles = prop.rotation;
+			obj.transform.localEulerAngles = prop.rotation;
 			obj.transform.localScale = prop.scale;
 		}
 
 		PlaceCharacters();
 	}
 
+	void AddDeco(GameObject prefab, GameObject tileObj, Tile t)
+	{
+		if (prefab == null)
+		{
+			return;
+		}
+
+		GameObject deco = Instantiate(prefab);
+		deco.transform.SetParent(tileObj.transform);
+		deco.transform.localPosition = Vector3.zero;
+		t.decos.Add(deco);
+	}
+
+	bool UsingDebugLevel()
+	{
+#if UNITY_EDITOR
+		return useDebugMap;
+#else
+		return false;
+#endif
+	}
+
 	LevelConfiguration GetLevelConfiguration(int i)
 	{
 		LevelConfiguration levelConfiguration = new LevelConfiguration();
+
+		if (UsingDebugLevel())
+		{
+			return BuildLevelConfiguration(levelConfiguration, DebugConfiguration);
+		}
+
 		MapSetScriptableObject mapSet = Resources.Load<MapSetScriptableObject>($"MapSets/{FlowControl.mapSetName}");
 
 		if (i == -1)
 		{
-			levelConfiguration.players.Add(new PositionConfiguration(Direction.East, 3, 2));
-			levelConfiguration.players.Add(new PositionConfiguration(Direction.East, 0, 4));
-			levelConfiguration.players.Add(new PositionConfiguration(Direction.East, 0, 7));
-			levelConfiguration.players.Add(new PositionConfiguration(Direction.East, 0, 3));
-
-			//levelConfiguration.enemies.Add(new EnemyConfiguration("BigTestEnemy", Direction.West, 6, 5));
-			levelConfiguration.enemies.Add(new EnemyConfiguration("Witch", Direction.West, 2, 2));
-			//levelConfiguration.enemies.Add(new EnemyConfiguration("Bandit", Direction.West, 2, 1));
-			return levelConfiguration;
+			return BuildLevelConfiguration(levelConfiguration, "TestConfiguration");
 		}
 
-		string path = mapSet.configurations[i];
+		return BuildLevelConfiguration(levelConfiguration, mapSet.configurations[i]);
+	}
+
+	LevelConfiguration BuildLevelConfiguration(LevelConfiguration levelConfiguration, string path)
+	{
 		string data = Resources.Load<TextAsset>($"Mapsets/Configurations/{path}").text;
 		MapConfiguration mapConfiguration = JSONSerializer.Deserialize<MapConfiguration>(data);
 		foreach (MapLocation playerLocation in mapConfiguration.player)
@@ -291,10 +348,11 @@ public class MapBuilder : MonoBehaviour
 				new EnemyConfiguration(enemy.name, (Direction)enemy.location.direction,
 				enemy.location.x, enemy.location.y));
 		}
-		if (mapConfiguration.mapMessageBody != "")
+		if (!string.IsNullOrEmpty(mapConfiguration.mapMessageBody))
 		{
 			CombatSystemMessage.Instance.Show(mapConfiguration.mapMessageTitle, mapConfiguration.mapMessageBody);
 		}
+		lastMapFunc = mapConfiguration.preFightFunc;
 		return levelConfiguration;
 	}
 
@@ -341,6 +399,12 @@ public class MapBuilder : MonoBehaviour
 
 public class MapLocation
 {
+	public MapLocation(int x1, int y1, int d1)
+	{
+		x = x1;
+		y = y1;
+		direction = d1;
+	}
 	public int x;
 	public int y;
 	public int direction;
@@ -348,6 +412,11 @@ public class MapLocation
 
 public class NPCLocation
 {
+	public NPCLocation(string n, int x1, int y1, int d1)
+	{
+		name = n;
+		location = new MapLocation(x1, y1, d1);
+	}
 	public MapLocation location;
 	public string name;
 }
@@ -358,4 +427,5 @@ public class MapConfiguration
 	public List<NPCLocation> enemies = new List<NPCLocation>();
 	public string mapMessageTitle;
 	public string mapMessageBody;
+	public string preFightFunc;
 }

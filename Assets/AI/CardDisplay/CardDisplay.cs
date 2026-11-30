@@ -24,16 +24,14 @@ public class CardDisplay : MonoBehaviour
 	public GameObject reactionBackground;
 	public GameObject aggravatedBackground;
 
+	public TextMeshProUGUI dismissLabel;
+
 	bool dismissed = false;
 
 	List<GameObject> createdObjects = new List<GameObject>();
 
-	public void ShowCard(CardScriptableObject cardScriptableObject, bool showDismiss, CardType cardType)
+	void StartCard()
 	{
-		aggravatedBackground.SetActive(cardType == CardType.AggravatedReaction);
-		reactionBackground.SetActive(cardType == CardType.Reaction);
-		cardBackground.SetActive(cardType == CardType.Card);
-
 		FadeLerp fadeOutLerp = content.GetComponent<FadeLerp>();
 		if (fadeOutLerp)
 		{
@@ -52,11 +50,22 @@ public class CardDisplay : MonoBehaviour
 		}
 		createdObjects.Clear();
 		content.SetActive(true);
+	}
+
+	public void ShowCard(CardScriptableObject cardScriptableObject, bool showDismiss, CardType cardType, Character character = null, bool waitingForDismiss = false)
+	{
+		SetDismissLabel(waitingForDismiss ? "Continue" : "Dismiss");
+		aggravatedBackground.SetActive(cardType == CardType.AggravatedReaction);
+		reactionBackground.SetActive(cardType == CardType.Reaction);
+		cardBackground.SetActive(cardType == CardType.Card);
+
+		StartCard();
+
 		cardName.text = cardScriptableObject.cardDisplayName;
 		DisplayGrid.Instance.Hide();
 		List<CardInstruction> instructions = (List<CardInstruction>)System.Type.GetType(cardScriptableObject.className)
 			.GetMethod("GetCardInstructions", BindingFlags.Public | BindingFlags.Static)
-			.Invoke(null, new object[] { cardScriptableObject });
+			.Invoke(null, new object[] { cardScriptableObject, character });
 		int index = 0;
 		foreach (CardInstruction cardInstruction in instructions)
 		{
@@ -65,6 +74,10 @@ public class CardDisplay : MonoBehaviour
 				GameObject obj = Instantiate(cardDisplayItemPrefab);
 				obj.transform.SetParent(target.transform);
 				obj.GetComponent<TextMeshProUGUI>().text = cardInstruction.instructionWords;
+				if (cardInstruction.instructionWords.Contains("<u>"))
+				{
+					obj.AddComponent<UnderlinedTextHover>();
+				}
 				createdObjects.Add(obj);
 			}
 			if (cardInstruction.instruction == InstructionType.Grid)
@@ -73,13 +86,26 @@ public class CardDisplay : MonoBehaviour
 			}
 			++index;
 		}
+		FadeLerp lerp = target.AddComponent<FadeLerp>();
+		lerp.BasicFadeIn();
+		lerp.Init();
+
 		dismissButton.SetActive(showDismiss);
 		dismissButton.transform.SetSiblingIndex(10000);
 		LayoutRebuilder.ForceRebuildLayoutImmediate((RectTransform)target.transform);
 	}
 
+	void SetDismissLabel(string text)
+	{
+		if (dismissLabel != null)
+		{
+			dismissLabel.text = text;
+		}
+	}
+
 	public void ShowFakeCard(string title, string description)
 	{
+		SetDismissLabel("dismiss");
 		foreach (GameObject obj in createdObjects)
 		{
 			obj.transform.SetParent(null);
@@ -89,8 +115,7 @@ public class CardDisplay : MonoBehaviour
 		aggravatedBackground.SetActive(false);
 		reactionBackground.SetActive(false);
 
-		createdObjects.Clear();
-		content.SetActive(true);
+		StartCard();
 		cardName.text = title;
 		DisplayGrid.Instance.Hide();
 		GameObject display = Instantiate(cardDisplayItemPrefab);
@@ -102,15 +127,42 @@ public class CardDisplay : MonoBehaviour
 		LayoutRebuilder.ForceRebuildLayoutImmediate((RectTransform)target.transform);
 	}
 
-	public void Dismiss()
+	public void Dismiss(bool fly)
 	{
 		if (!dismissed)
 		{
-			FadeLerp lerp = content.AddComponent<FadeLerp>();
-			lerp.BasicFadeOut();
-			lerp.callbackFunction = DismissActual;
-			lerp.Init();
 			dismissed = true;
+			if (fly)
+			{
+				GameObject obj = Instantiate(gameObject);
+				obj.transform.SetParent(transform.parent, false);
+
+				ScaleLerp scaleLerp = obj.AddComponent<ScaleLerp>();
+				scaleLerp.startScale = 1;
+				scaleLerp.endScale = .1f;
+				scaleLerp.runTime = .75f;
+				scaleLerp.Init();
+
+				GlobalPositionLerp positionLerp = obj.AddComponent<GlobalPositionLerp>();
+				positionLerp.p0 = obj.transform.position;
+				positionLerp.p1 = CombatLogControl.Instance.UIPoint.position;
+				positionLerp.runTime = .75f;
+				positionLerp.destroy = true;
+				positionLerp.Init();
+
+				DismissActual();
+			}
+			else
+			{
+				FadeLerp lerp = content.AddComponent<FadeLerp>();
+				lerp.BasicFadeOut();
+				lerp.callbackFunction = DismissActual;
+				lerp.Init();
+			}
+			if (AICardDisplay.Instance.cardDisplay == this)
+			{
+				AICardDisplay.Instance.CardDismissed();
+			}
 		}
 	}
 

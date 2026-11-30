@@ -2,7 +2,7 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
-public class Stasis : Downed
+public class Stasis : Recovering
 {
 	public override void CharacterEndTurn(CharacterEndTurnMessage characterEndTurnMessage)
 	{
@@ -12,13 +12,9 @@ public class Stasis : Downed
 		}
 	}
 
-	public override string GetDisplayName()
+	public override string GetStatusEffectKey()
 	{
 		return "Stasis";
 	}
 
-	public override string GetEffectText()
-	{
-		return "Cannot take actions, move, or be effected by things.";
-	}
 }

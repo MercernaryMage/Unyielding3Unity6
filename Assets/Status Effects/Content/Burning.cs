@@ -48,13 +48,18 @@ public class Burning : StatusEffect
 		magnitude += data.magnitude;
 	}
 
-	public override string GetDisplayName()
+	public override bool ShowStatusEffectAppliedMessage()
+	{
+		return false;
+	}
+
+	public override string GetStatusEffectKey()
 	{
 		return "Burning";
 	}
 
-	public override string GetEffectText()
+	public override string GetIconName()
 	{
-		return $"At end of turn, roll d20. On 10 or lower, take {magnitude} damage.";
+		return "status_symbol_burn";
 	}
 }

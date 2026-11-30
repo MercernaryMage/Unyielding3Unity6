@@ -2,10 +2,6 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using System.Linq;
-using UnityEngine.TextCore.Text;
-using System.Linq.Expressions;
-using UnityEditor.Experimental.GraphView;
-using Unity.VisualScripting.Antlr3.Runtime.Tree;
 using Unity.VisualScripting;
 
 public class TurnControl : SceneSingleton<TurnControl>
@@ -13,56 +9,180 @@ public class TurnControl : SceneSingleton<TurnControl>
 	List<TurnControlEntry> turnControlEntries = new List<TurnControlEntry>();
 
 	public Character lastCharacter = null;
+	bool pumpingWaitingEndTurnActions = false;
+	List<System.Action> waitingEndTurnActions = new List<System.Action>();
+
+	public void ClearCharacters()
+	{
+		turnControlEntries.Clear();
+		lastCharacter = null;
+		UpdateSystem();
+	}
 
 	public void AddCharacters(List<Character> characters)
 	{
 		DebugCharacterTurnOrder debugCharacterTurnOrder = FindFirstObjectByType<DebugCharacterTurnOrder>();
+		List<Character> ordered;
 		if (debugCharacterTurnOrder != null && debugCharacterTurnOrder.enabled)
 		{
-			// Assign descending values from the configured order so the sort below
-			// preserves it (highest value goes first) instead of using initiative.
-			List<Character> ordered = debugCharacterTurnOrder.GetOrderedCharacters();
-			int value = ordered.Count;
-			foreach (Character character in ordered)
-			{
-				TurnControlEntry turnControlEntry = new TurnControlEntry();
-				turnControlEntry.character = character;
-				turnControlEntry.value = value;
-				--value;
-
-				turnControlEntries.Add(turnControlEntry);
-			}
+			ordered = debugCharacterTurnOrder.GetOrderedCharacters();
 		}
 		else
 		{
-			foreach (Character character in characters)
-			{
-				TurnControlEntry turnControlEntry = new TurnControlEntry();
-				turnControlEntry.character = character;
-				turnControlEntry.value = character.GetInitiative();
+			ordered = BuildAlternatingOrder(characters);
+		}
 
-				turnControlEntries.Add(turnControlEntry);
-			}
+		int value = ordered.Count;
+		foreach (Character character in ordered)
+		{
+			TurnControlEntry turnControlEntry = new TurnControlEntry();
+			turnControlEntry.character = character;
+			turnControlEntry.value = value;
+			--value;
+
+			turnControlEntries.Add(turnControlEntry);
 		}
 		turnControlEntries = turnControlEntries.OrderByDescending(o => o.value).ToList();
 		UpdateSystem();
 	}
 
+	List<Character> BuildAlternatingOrder(List<Character> characters)
+	{
+		Dictionary<Character, int> initiatives = new Dictionary<Character, int>();
+		List<Character> heroes = new List<Character>();
+		List<Character> enemies = new List<Character>();
+
+		foreach (Character character in characters)
+		{
+			initiatives[character] = character.GetInitiative();
+			if (character.hero)
+			{
+				heroes.Add(character);
+			}
+			else
+			{
+				enemies.Add(character);
+			}
+		}
+
+		heroes = heroes.OrderByDescending(o => initiatives[o]).ToList();
+		enemies = enemies.OrderByDescending(o => initiatives[o]).ToList();
+
+		List<Character> ordered = new List<Character>();
+		for (int i = 0; i < Mathf.Max(heroes.Count, enemies.Count); ++i)
+		{
+			if (i < heroes.Count)
+			{
+				ordered.Add(heroes[i]);
+			}
+			if (i < enemies.Count)
+			{
+				ordered.Add(enemies[i]);
+			}
+		}
+
+		return ordered;
+	}
+
 	public void AddCharacter(Character c)
 	{
+		int lowestValue = 1;
+		if (turnControlEntries.Count > 0)
+		{
+			lowestValue = turnControlEntries.Min(o => o.value);
+		}
+
 		TurnControlEntry turnControlEntry = new TurnControlEntry();
 		turnControlEntry.character = c;
-		turnControlEntry.value = c.GetInitiative();
-
+		turnControlEntry.value = lowestValue - 1;
 
 		turnControlEntries.Add(turnControlEntry);
-		turnControlEntries = turnControlEntries.OrderByDescending(o => o.value).ToList();
-		int index = turnControlEntries.IndexOf(turnControlEntry);
-		if (index != -1 && index != turnControlEntries.Count - 1)
+
+		DebugCharacterTurnOrder debugCharacterTurnOrder = FindFirstObjectByType<DebugCharacterTurnOrder>();
+		if (debugCharacterTurnOrder != null && debugCharacterTurnOrder.enabled)
 		{
-			turnControlEntry.hasGone = true;
+			turnControlEntries = turnControlEntries.OrderByDescending(o => o.value).ToList();
+			if (turnControlEntry.value <= 0)
+			{
+				RenumberEntries();
+			}
+			UpdateSystem();
+			return;
 		}
+
+		List<TurnControlEntry> ordered = new List<TurnControlEntry>();
+		ordered.AddRange(turnControlEntries.Where(o => o.hasGone && o.character.alive));
+		ordered.AddRange(BuildAlternatingEntries().Where(o => !o.hasGone));
+		ordered.AddRange(turnControlEntries.Where(o => !o.character.alive));
+
+		turnControlEntries = ordered;
+		RenumberEntries();
 		UpdateSystem();
+	}
+
+	void RebuildAlternatingOrder()
+	{
+		DebugCharacterTurnOrder debugCharacterTurnOrder = FindFirstObjectByType<DebugCharacterTurnOrder>();
+		if (debugCharacterTurnOrder != null && debugCharacterTurnOrder.enabled)
+		{
+			return;
+		}
+
+		List<TurnControlEntry> ordered = BuildAlternatingEntries();
+		ordered.AddRange(turnControlEntries.Where(o => !o.character.alive));
+
+		turnControlEntries = ordered;
+		RenumberEntries();
+		UpdateSystem();
+	}
+
+	List<TurnControlEntry> BuildAlternatingEntries()
+	{
+		List<TurnControlEntry> heroes = new List<TurnControlEntry>();
+		List<TurnControlEntry> enemies = new List<TurnControlEntry>();
+
+		foreach (TurnControlEntry turnControlEntry in turnControlEntries)
+		{
+			if (!turnControlEntry.character.alive)
+			{
+				continue;
+			}
+			if (turnControlEntry.character.hero)
+			{
+				heroes.Add(turnControlEntry);
+			}
+			else
+			{
+				enemies.Add(turnControlEntry);
+			}
+		}
+
+		List<TurnControlEntry> ordered = new List<TurnControlEntry>();
+		for (int i = 0; i < Mathf.Max(heroes.Count, enemies.Count); ++i)
+		{
+			if (i < heroes.Count)
+			{
+				ordered.Add(heroes[i]);
+			}
+			if (i < enemies.Count)
+			{
+				ordered.Add(enemies[i]);
+			}
+		}
+		return ordered;
+	}
+
+	void RenumberEntries()
+	{
+		Dictionary<int, int> remappedValues = new Dictionary<int, int>();
+		int value = turnControlEntries.Count;
+		foreach (TurnControlEntry turnControlEntry in turnControlEntries)
+		{
+			remappedValues[turnControlEntry.value] = value;
+			turnControlEntry.value = value;
+			--value;
+		}
+		TurnEventController.Instance.RemapTicks(remappedValues);
 	}
 
 	public void UpdateSystem()
@@ -99,10 +219,20 @@ public class TurnControl : SceneSingleton<TurnControl>
 
 	public void EndTurnClicked()
 	{
+		if (!BattleController.playerHasControl && !currentCharacter.hero && !AnimationController.Instance.skipAnimations)
+		{
+			AnimationController.Instance.SkipAnimationActivated();
+			return;
+		}
 		if (!BattleController.playerHasControl || processStarted)
 		{
 			return;
 		}
+		if (currentCharacter == null || !currentCharacter.hero)
+		{
+			return;
+		}
+		UIController.Instance.heroDisplay.Hide(false);
 		processStarted = true;
 		if (ActionController.Instance.running)
 		{
@@ -113,17 +243,29 @@ public class TurnControl : SceneSingleton<TurnControl>
 
 	public void Pump()
 	{
+		AnimationController.Instance.skipAnimations = false;
+		processStarted = true;
 		if (lastCharacter != null)
 		{
-			CharacterEndTurnMessage characterEndTurnMessage = new CharacterEndTurnMessage();
-			characterEndTurnMessage.character = lastCharacter;
-			MessagePump.Instance.SendMessage(characterEndTurnMessage);
+			MovementController.Instance.HideMovement();
 			TileGrid.Instance.HideAllTiles();
 			if (!lastCharacter.hero)
 			{
 				AIController.Instance.Reshuffle(lastCharacter);
 			}
+			waitingEndTurnActions = lastCharacter.EndTurn();
+			if (waitingEndTurnActions.Count > 0)
+			{
+				pumpingWaitingEndTurnActions = true;
+				PumpWaitingEndTurnActions();
+				return;
+			}
 		}
+		FinishPump();
+	}
+
+	void FinishPump()
+	{
 		for (int i = 0; i < turnControlEntries.Count; ++i)
 		{
 			if (!turnControlEntries[i].hasGone && turnControlEntries[i].character.alive)
@@ -131,7 +273,8 @@ public class TurnControl : SceneSingleton<TurnControl>
 				turnControlEntries[i].hasGone = true;
 				lastCharacter = turnControlEntries[i].character;
 				UpdateSystem();
-				PreTakeTurn(turnControlEntries[i].character);
+				pendingCharacter = turnControlEntries[i].character;
+				TurnEventController.Instance.PumpStart(turnControlEntries[i].value);
 				return;
 			}
 		}
@@ -149,11 +292,14 @@ public class TurnControl : SceneSingleton<TurnControl>
 		{
 			return;
 		}
+		RebuildAlternatingOrder();
+		lastCharacter = null;
 		Pump();
 	}
 
 	List<Object> turnStartLocks = new List<Object>();
 	public Character currentCharacter;
+	Character pendingCharacter;
 
 	public void RemoveLock(Object obj)
 	{
@@ -166,7 +312,6 @@ public class TurnControl : SceneSingleton<TurnControl>
 
 	public void TakeTurn()
 	{
-		processStarted = false;
 		currentCharacter.StartTurn();
 		if (currentCharacter.hero && currentCharacter.gameObject.GetComponent<Exhausted>() != null)
 		{
@@ -200,18 +345,90 @@ public class TurnControl : SceneSingleton<TurnControl>
 	{
 		if (!currentCharacter.hero)
 		{
-			HeroDisplayRouter.Instance.Hide(true);
+			UIController.Instance.heroDisplay.Hide(true);
 			BattleController.playerHasControl = false;
 			AIController.Instance.TakeTurn(currentCharacter);
 		}
 		else
 		{
+			processStarted = false;
 			BattleController.playerHasControl = true;
-			HeroDisplayRouter.Instance.Set(currentCharacter, true);
+			UIController.Instance.heroDisplay.Set(currentCharacter);
 
 			MovementController.Instance.ShowMovement(currentCharacter);
-			UIController.Instance.ShowHero(currentCharacter, true);
+			UIController.Instance.ShowHero(currentCharacter, false);
 		}
+	}
+
+	public void TurnEventControlFinished()
+	{
+		Character c = pendingCharacter;
+		pendingCharacter = null;
+		if (c == null)
+		{
+			return;
+		}
+		//An event may have killed the character whose turn it was, so hand off to the next one.
+		if (!c.alive)
+		{
+			UpdateSystem();
+			Pump();
+			return;
+		}
+		PreTakeTurn(c);
+	}
+
+	public int GetValue(Character c)
+	{
+		foreach (TurnControlEntry turnControlEntry in turnControlEntries)
+		{
+			if (turnControlEntry.character == c)
+			{
+				return turnControlEntry.value;
+			}
+		}
+		return 0;
+	}
+
+	public int GetDisplayValue(int value)
+	{
+		return turnControlEntries.Count + 1 - value;
+	}
+
+	public void PromoteCharacterToFirst(string str)
+	{
+		foreach (TurnControlEntry entry in turnControlEntries)
+		{
+			if (entry.character.name == str)
+			{
+				turnControlEntries.Remove(entry);
+				turnControlEntries.Insert(0, entry);
+				break;
+			}
+		}
+		RebuildAlternatingOrder();
+	}
+
+	public bool NeedsPump()
+	{
+		return pumpingWaitingEndTurnActions;
+	}
+
+	public void PumpWaitingEndTurnActions()
+	{
+		if (!pumpingWaitingEndTurnActions)
+		{
+			return;
+		}
+		if (waitingEndTurnActions.Count == 0)
+		{
+			pumpingWaitingEndTurnActions = false;
+			FinishPump();
+			return;
+		}
+		System.Action waitingAction = waitingEndTurnActions[0];
+		waitingEndTurnActions.RemoveAt(0);
+		waitingAction.Invoke();
 	}
 }
 

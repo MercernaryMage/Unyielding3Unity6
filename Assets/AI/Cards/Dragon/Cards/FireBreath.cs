@@ -38,7 +38,7 @@ public class FireBreath : Card
 		{
 			foreach (Character t in targets)
 			{
-				ActionController.AttackProfile profile = new ActionController.AttackProfile(1, 6, 3);
+				ActionController.AttackProfile profile = new ActionController.AttackProfile(1, 6, 3, true);
 				profile.damageType = ActionPattern.DamageType.Burning;
 				ActionController.Instance.AttackCharacter(t, owningCharacter, profile);
 			}
@@ -50,13 +50,13 @@ public class FireBreath : Card
 		});
 	}
 
-	public static List<CardInstruction> GetCardInstructions(CardScriptableObject scriptableObject)
+	public static List<CardInstruction> GetCardInstructions(CardScriptableObject scriptableObject, Character character )
 	{
 		DisplayGrid.Instance.Clear(11, 8);
 		List<CardInstruction> instructions = new List<CardInstruction>();
 		instructions.Add(new CardInstruction("Breathe fire in a large cone"));
 		instructions.Add(new CardInstruction());
-		instructions.Add(new CardInstruction("Deal 1d6+3 burning damage to each target"));
+		instructions.Add(new CardInstruction("Deal 1d6+3 <u>Burning</u> damage to each target"));
 		DisplayGrid.Instance.Show();
 		return instructions;
 	}

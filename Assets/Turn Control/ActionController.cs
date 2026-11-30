@@ -1,12 +1,11 @@
-using System;
+﻿using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Reflection;
 using Unity.VisualScripting;
-using UnityEditor.Experimental.GraphView;
 using UnityEngine;
+using UnityEngine.TextCore.Text;
 using static ActionController;
 using static ActionPattern;
 
@@ -27,6 +26,7 @@ public class ActionController : SceneSingleton<ActionController>
 	ActionPattern.AoEType aoeType;
 	int aoeValue;
 
+	List<CharacterWarning> currentAttackWarnings = new List<CharacterWarning>();
 	List<Tile> markedTiles = new List<Tile>(); //THINGS THAT MIGHT BE TARGETED
 	List<Tile> markedTilesForGameplay; //These are the tiles that were marked before the last update
 	List<Tile> targetedTiles = new List<Tile>(); //THE ACTUAL AOE LIST
@@ -43,6 +43,8 @@ public class ActionController : SceneSingleton<ActionController>
 
 	public List<Action> queuedActions = new List<Action>();
 	public Material dyingMat;
+
+	const float impactMoveTimePerTile = .2f;
 
 	class ReactionCallback
 	{
@@ -81,7 +83,57 @@ public class ActionController : SceneSingleton<ActionController>
 		targetedTiles.Clear();
 		SetRunning(false);
 
+		BattleController.Instance.HideWarnings();
+		currentAttackWarnings.Clear();
+
 		attackingCharacter = null;
+	}
+
+	void RefreshAttackWarnings()
+	{
+		PreviewAttackWarningMessage message = new PreviewAttackWarningMessage();
+		message.attackingCharacter = attackingCharacter;
+
+		foreach (Tile markedTile in markedTiles)
+		{
+			if (markedTile.character != null && !message.possibleTargets.Contains(markedTile.character))
+			{
+				message.possibleTargets.Add(markedTile.character);
+			}
+		}
+
+		MessagePump.Instance.SendMessage(message);
+
+		if (WarningsMatch(message.warnings))
+		{
+			return;
+		}
+
+		currentAttackWarnings = message.warnings;
+		BattleController.Instance.HideWarnings();
+		foreach (CharacterWarning characterWarning in currentAttackWarnings)
+		{
+			BattleController.Instance.ShowCharacterWarning(characterWarning.character, 
+				characterWarning.warning, characterWarning.tooltipTitle, 
+				characterWarning.tooltipText);
+		}
+	}
+
+	bool WarningsMatch(List<CharacterWarning> warnings)
+	{
+		if (warnings.Count != currentAttackWarnings.Count)
+		{
+			return false;
+		}
+		for (int i = 0; i < warnings.Count; ++i)
+		{
+			if (warnings[i].character != currentAttackWarnings[i].character ||
+				warnings[i].warning != currentAttackWarnings[i].warning)
+			{
+				return false;
+			}
+		}
+		return true;
 	}
 
 	void SetRunning(bool newRunning)
@@ -102,6 +154,11 @@ public class ActionController : SceneSingleton<ActionController>
 
 		aoeType = actionPattern.aoeType;
 
+		if (aoeType == AoEType.Burst)
+		{
+			ShowBurstCenters();
+		}
+
 		if (aoeType == ActionPattern.AoEType.None)
 		{
 			List<Tile> startingTiles = TileGrid.Instance.FindCharacter(attackingCharacter);
@@ -119,14 +176,43 @@ public class ActionController : SceneSingleton<ActionController>
 			if (tiles.Count == 0)
 			{
 				FloatingCombatNumberController.Instance.QueueFloatingCombatNumber(attackingCharacter, "No Target");
-				CancelAttack(attackingCharacter);
+				if (!endActionIfNoTargets)
+				{
+					CancelAttack(attackingCharacter);
+				}
 			}
+		}
+	}
+
+	bool IsValidBurstCenter(Tile t)
+	{
+		return TileGrid.Instance.GetDistanceBetweenCharacterAndTile(attackingCharacter, t) <= currentAction.range;
+	}
+
+	void ShowBurstCenters()
+	{
+		foreach (Tile markedTile in markedTiles)
+		{
+			markedTile.HideOverlay(Tile.OverlayType.PossibleAttck);
+		}
+		markedTiles = TileGrid.Instance.tiles.Where(IsValidBurstCenter).ToList();
+		foreach (Tile markedTile in markedTiles)
+		{
+			markedTile.ShowOverlay(Tile.OverlayType.PossibleAttck);
 		}
 	}
 
 	public void MouseOverTile(Tile t)
 	{
 		lastMousedOverTile = t;
+		if (aoeType != AoEType.None && aoeType != AoEType.Directions)
+		{
+			if (!internalRunning)
+			{
+				ShowAoETargeting();
+			}
+			return;
+		}
 		foreach (Tile targetedTile in targetedTiles)
 		{
 			targetedTile.HideOverlay(Tile.OverlayType.Selected);
@@ -209,6 +295,18 @@ public class ActionController : SceneSingleton<ActionController>
 
 	public void PlayAttackAnimation(GameObject wiggleObject, Action midwayCallback, Action completeCallback)
 	{
+		if (AnimationController.Instance.skipAnimations)
+		{
+			if (midwayCallback != null)
+			{
+				midwayCallback.Invoke();
+			}
+			if (completeCallback != null)
+			{
+				completeCallback.Invoke();
+			}
+			return;
+		}
 		AttackWiggle attackWiggle = wiggleObject.AddComponent<AttackWiggle>();
 		attackWiggle.secondaryAnimationObject = swingAnimationObjectPrefab;
 		attackWiggle.completeCallback = completeCallback;
@@ -279,7 +377,10 @@ public class ActionController : SceneSingleton<ActionController>
 		{
 			Tile tile = TileGrid.Instance.FindCharacter(attackingCharacter)[0];
 			Tile closestDefenderTile = TileGrid.Instance.GetClosestCharacterTile(tile, targetedTiles[0].character);
-			attackingCharacter.SetFacing(TileGrid.Instance.GetFacingDirection(tile, closestDefenderTile));
+			if (tile != closestDefenderTile)
+			{
+				attackingCharacter.SetFacing(TileGrid.Instance.GetFacingDirection(tile, closestDefenderTile));
+			}
 		}
 		TileGrid.Instance.HideAllTiles();
 		////////////////////////// above here, do once
@@ -330,9 +431,9 @@ public class ActionController : SceneSingleton<ActionController>
 			attackProfile.isBackstab = true;
 		}
 
-		AttackCharacter(target, attackingCharacter, attackProfile);
+		AttackResults attackResults = AttackCharacter(target, attackingCharacter, attackProfile);
 
-		if (!string.IsNullOrEmpty(currentAction.postDamageFunctionName))
+		if (attackResults.hit && !string.IsNullOrEmpty(currentAction.postDamageFunctionName))
 		{
 			ActionTypes.DoPostAction(attackingCharacter, target, currentAction, currentItem, currentAction.postDamageFunctionName);
 		}
@@ -340,6 +441,7 @@ public class ActionController : SceneSingleton<ActionController>
 		AttackCompleteMessage attackCompleteMessage = new AttackCompleteMessage();
 		attackCompleteMessage.attacker = attackingCharacter;
 		attackCompleteMessage.defender = target;
+		attackCompleteMessage.hit = attackResults.hit;
 
 		MessagePump.Instance.SendMessage(attackCompleteMessage);
 
@@ -434,13 +536,14 @@ public class ActionController : SceneSingleton<ActionController>
 		string blurb;
 		List<string> entries = new List<string>();
 		AttackResults results = new AttackResults();
-		int attackRoll = Util.RollDice(1, 20);
+		int attackRoll = Util.RollAttackDice(attacker);
 
 		CharacterAttackingMessage characterAttackingMessage = new CharacterAttackingMessage();
 		characterAttackingMessage.defender = defender;
 		characterAttackingMessage.attacker = attacker;
 		characterAttackingMessage.pattern = currentAction;
 		characterAttackingMessage.backstab = profile.isBackstab;
+		characterAttackingMessage.ranged = profile.ranged;
 		characterAttackingMessage.AddToAccuracyString(GenerateAccurarcyString(profile.accuracy));
 		MessagePump.Instance.SendMessage(characterAttackingMessage);
 
@@ -460,6 +563,11 @@ public class ActionController : SceneSingleton<ActionController>
 
 		if (attackValue < effectiveEvasion || characterAttackingMessage.autoMiss)
 		{
+			if (attacker.hero)
+			{
+				Util.lastPlayerAttackMissed = true;
+			}
+			
 			FloatingCombatNumberController.Instance.QueueFloatingCombatNumber(defender, "miss");
 
 			CharacterMissMessage characterMissMessage = new CharacterMissMessage();
@@ -470,16 +578,26 @@ public class ActionController : SceneSingleton<ActionController>
 			{
 				DamageCharacter(defender, attacker, profile, results);
 				entries.Add(results.outString);
-				blurb = $"{attacker.displayName}({attackValue}) misses {defender.displayName}({defender.characterDefinition.evasion}) for {results.damageDealt} damage";
+				blurb = $"{GetColoredName(attacker)}({attackValue}) misses {GetColoredName(defender)}({defender.characterDefinition.evasion}) for {results.damageDealt} damage";
 			}
 			else
 			{
-				blurb = $"{attacker.displayName}({attackValue}) misses {defender.displayName}({defender.characterDefinition.evasion})";
+				blurb = $"{GetColoredName(attacker)}({attackValue}) misses {GetColoredName(defender)}({defender.characterDefinition.evasion})";
 			}
 		}
 		else
 		{
+			if (attacker.hero)
+			{
+				Util.lastPlayerAttackMissed = false;
+			}
 			results.hit = true;
+
+			CharacterHitMessage characterHitMessage = new CharacterHitMessage();
+			characterHitMessage.defender = defender;
+			characterHitMessage.attacker = attacker;
+			MessagePump.Instance.SendMessage(characterHitMessage);
+
 			CharacterCritCheckMessage critCheckMessage = new CharacterCritCheckMessage();
 			critCheckMessage.attacker = attacker;
 			critCheckMessage.defender = defender;
@@ -499,10 +617,22 @@ public class ActionController : SceneSingleton<ActionController>
 			}
 			DamageCharacter(defender, attacker, profile, results);
 			entries.Add(results.outString);
-			blurb = $"{attacker.displayName}({attackValue}) hits {defender.displayName}({defender.characterDefinition.evasion}) for {results.damageDealt} damage";
+			blurb = $"{GetColoredName(attacker)}({attackValue}) hits {GetColoredName(defender)}({defender.characterDefinition.evasion}) for {results.damageDealt} damage";
 		}
 		CombatLogControl.Instance.AddEntry(blurb, entries);
 		return results;
+	}
+
+	public static string GetColoredName(Character c)
+	{
+		if (c.hero)
+		{
+			return $"<b><color=#0b4346>{c.displayName}</color></b>";
+		}
+		else
+		{
+			return $"<b><color=#a03831>{c.displayName}</color></b>";
+		}
 	}
 
 	int GetDamageResult(List<int> entries, int numberOfRolls)
@@ -584,6 +714,11 @@ public class ActionController : SceneSingleton<ActionController>
 			profile.preDamageAction();
 		}
 
+		if (defender.GetComponent<Recovering>() != null)
+		{
+			damage = 0;
+		}
+
 		if (damage <= 0)
 		{
 			FloatingCombatNumberController.Instance.QueueFloatingCombatNumber(defender, "0");
@@ -591,7 +726,8 @@ public class ActionController : SceneSingleton<ActionController>
 		}
 
 		bool doReaction = false;
-		if (!defender.hero && !profile.trigger)
+		int armorAbsorbed = 0;
+		if (!defender.hero && !profile.trigger && defender.reactions.Count > 0)
 		{
 			if (defender.gameObject.GetComponent<KnockedDown>() == null)
 			{
@@ -619,10 +755,11 @@ public class ActionController : SceneSingleton<ActionController>
 				results.outString += $" - {originalArmor} (armor)";
 			}
 			damage -= originalArmor;
+			armorAbsorbed = originalArmor;
 
 			if (damage <= 0)
 			{
-				FloatingCombatNumberController.Instance.QueueFloatingCombatNumber(defender, "0");
+				FloatingCombatNumberController.Instance.QueueFloatingCombatNumber(defender, Mathf.Max(0, damage + armorAbsorbed).ToString());
 				if (doReaction)
 				{
 					HandleReaction(defender, results);
@@ -630,25 +767,28 @@ public class ActionController : SceneSingleton<ActionController>
 				return;
 			}
 
-			if (defender.toughness != 0)
+			if (!profile.ignoreToughness)
 			{
-				if (defender.toughness > 0)
+				if (defender.toughness != 0)
 				{
-					results.outString += $" - {defender.toughness} (toughness)";
+					if (defender.toughness > 0)
+					{
+						results.outString += $" - {defender.toughness} (toughness)";
+					}
+					else
+					{
+						results.outString += $" - {-defender.toughness} (toughness)";
+					}
 				}
-				else
-				{
-					results.outString += $" - {-defender.toughness} (toughness)";
-				}
+
+
+				damage -= defender.toughness;
 			}
-
-
-			damage -= defender.toughness;
 		}
 
 		if (damage <= 0)
 		{
-			FloatingCombatNumberController.Instance.QueueFloatingCombatNumber(defender, "0");
+			FloatingCombatNumberController.Instance.QueueFloatingCombatNumber(defender, Mathf.Max(0, damage + armorAbsorbed).ToString());
 			if (doReaction)
 			{
 				HandleReaction(defender, results);
@@ -658,27 +798,33 @@ public class ActionController : SceneSingleton<ActionController>
 
 		results.damageDealt = damage;
 		defender.currentHP -= damage;
-		FloatingCombatNumberController.Instance.QueueFloatingCombatNumber(defender, damage.ToString());
 		if (profile.damageType == DamageType.Burning)
 		{
 			AddBurning(defender, damage);
 		}
+		else
+		{
+			FloatingCombatNumberController.Instance.QueueFloatingCombatNumber(defender, (damage + armorAbsorbed).ToString());
+		}
 
 		if (defender.currentHP <= 0)
 		{
-			int overflow = 0 - defender.currentHP;
 			defender.currentHP = 0;
 			if (profile.trigger)
 			{
 				TriggerDisplay.Instance.Abandon();
 			}
-			if (defender.storageCharacter != null && defender.storageCharacter.currentDetermination > 1)
+			
+			if (defender.storageCharacter != null && defender.storageCharacter.currentDetermination > 0)
 			{
-				defender.Downed(overflow);
+				CombatLogControl.Instance.AddEntry($"{defender.displayName} is Recovering!");
+				--defender.storageCharacter.currentDetermination;
+				defender.Recovering();
 				return;
 			}
 			else
 			{
+				CombatLogControl.Instance.AddEntry($"{defender.displayName} is defeated!");
 				KillCharacter(defender);
 			}
 		}
@@ -698,6 +844,7 @@ public class ActionController : SceneSingleton<ActionController>
 
 	public void KillCharacter(Character c)
 	{
+		c.threshold = 0;
 		TurnControl.Instance.UpdateSystem();
 		c.Die();
 		//Destroy(c.token.gameObject);
@@ -705,10 +852,14 @@ public class ActionController : SceneSingleton<ActionController>
 		deathAnimator.Set(dyingMat, c.characterDefinition.size);
 		TileGrid.Instance.RemoveCharacter(c);
 
-		if (HeroDisplayRouter.Instance.mainDisplay.lastCharacter == c)
+		if (UIController.Instance.heroDisplay.lastCharacter == c)
 		{
-			HeroDisplayRouter.Instance.mainDisplay.Hide(true);
+			UIController.Instance.heroDisplay.Hide(true);
 		}
+
+		CharacterDiedMessage characterDiedMessage = new CharacterDiedMessage();
+		characterDiedMessage.character = c;
+		MessagePump.Instance.SendMessage(characterDiedMessage);
 	}
 
 	void HandleReaction(Character defender, AttackResults results)
@@ -756,6 +907,7 @@ public class ActionController : SceneSingleton<ActionController>
 			return;
 		}
 
+		CharacterInspector.Instance.Refresh();
 		BattleController.playerHasControl = true;
 
 		currentItem.used = true;
@@ -788,7 +940,35 @@ public class ActionController : SceneSingleton<ActionController>
 		CancelAttack(attackingCharacter);
 	}
 
-	public void MoveCharacterFromImpact(Character c, List<Tile> impactTiles)
+	public bool TryCancelPendingAction()
+	{
+		if (internalRunning)
+		{
+			return false;
+		}
+		if (stepRunning)
+		{
+			if (stepCharacter != null && stepCharacter.token.gameObject.GetComponent<PathFollower>() != null)
+			{
+				return false;
+			}
+			MovementController.Instance.onMoveComplete = null;
+			MovementController.Instance.HideMovement();
+			stepRunning = false;
+			wasStep = false;
+			endActionIfNoTargets = false;
+			return true;
+		}
+		if (running)
+		{
+			wasStep = false;
+			endActionIfNoTargets = false;
+			CancelAttack(attackingCharacter);
+		}
+		return true;
+	}
+
+	public void MoveCharacterFromImpact(Character c, List<Tile> impactTiles, Action onComplete)
 	{
 		List<Tile> possibleTiles = new List<Tile>(TileGrid.Instance.tiles);
 		List<Tile> startingTiles = TileGrid.Instance.FindCharacter(c);
@@ -815,6 +995,9 @@ public class ActionController : SceneSingleton<ActionController>
 			}
 			if (failed == false)
 			{
+				Vector3 startPosition = c.token.transform.position;
+				int distance = TileGrid.Distance(startingTiles[0], t);
+
 				List<Tile> exitingTiles = TileGrid.Instance.FindCharacter(c);
 				foreach (Tile exitTile in exitingTiles)
 				{
@@ -823,18 +1006,43 @@ public class ActionController : SceneSingleton<ActionController>
 				fitTiles = TileGrid.Instance.WhatTilesWouldCharacterTake(c, t);
 				t.EnterTile(c);
 				t.PlaceInTile(c);
+
+				GlobalPositionLerp positionLerp = c.token.gameObject.AddComponent<GlobalPositionLerp>();
+				positionLerp.p0 = startPosition;
+				positionLerp.p1 = c.token.transform.position;
+				positionLerp.type = InterpolationType.Smoother;
+				positionLerp.runTime = distance * impactMoveTimePerTile;
+				positionLerp.callbackFunction = () =>
+				{
+					CharacterKnockbackFinishMessage characterKnockbackFinishMessage = new CharacterKnockbackFinishMessage();
+					characterKnockbackFinishMessage.knockedBackCharacter = c;
+
+					MessagePump.Instance.SendMessage(characterKnockbackFinishMessage);
+
+					if (onComplete != null)
+					{
+						onComplete();
+					}
+				};
+				positionLerp.Init();
 				return;
 			}
+		}
+
+		if (onComplete != null)
+		{
+			onComplete();
 		}
 	}
 
 	public class AttackProfile
 	{
-		public AttackProfile(int c, int f, int ad)
+		public AttackProfile(int c, int f, int ad, bool r = false)
 		{
 			diceCount = c;
 			diceFace = f;
 			addedDamage = ad;
+			ranged = r;
 		}
 		public DamageType damageType;
 		public int diceCount;
@@ -843,6 +1051,7 @@ public class ActionController : SceneSingleton<ActionController>
 		public int accuracy;
 		public bool isBackstab;
 		public bool breach;
+		public bool ignoreToughness;
 		public bool trigger;
 		public int guaranteed;
 		public bool autoCrit;
@@ -850,8 +1059,6 @@ public class ActionController : SceneSingleton<ActionController>
 		public bool ranged = false;
 		public Action preDamageAction;
 	}
-
-
 
 	public bool KnockBack(Character c, List<Tile> points, int distance)
 	{
@@ -926,9 +1133,22 @@ public class ActionController : SceneSingleton<ActionController>
 			}
 			++finalIndex;
 		}
-		Tile finalTile = TileGrid.Instance.GetTile(startTile.x + dir.Item1 * finalIndex, startTile.y + dir.Item2 * finalIndex);
-		TileGrid.Instance.MoveCharacterToTile(c, finalTile);
 
+		Tile finalTile = TileGrid.Instance.GetTile(startTile.x + dir.Item1 * finalIndex, startTile.y + dir.Item2 * finalIndex);
+		
+		GlobalPositionLerp positionLerp = c.token.gameObject.AddComponent<GlobalPositionLerp>();
+		positionLerp.p0 = c.token.transform.position;
+		positionLerp.p1 = Trample.GetTokenPositionForTile(c, finalTile);
+		positionLerp.type = InterpolationType.Simple;
+		positionLerp.runTime = .2f;
+		positionLerp.callbackFunction = () =>
+		{
+			TileGrid.Instance.MoveCharacterToTile(c, finalTile);
+		};
+		
+		CharacterKnockbackFinishMessage characterKnockbackFinishMessage = new CharacterKnockbackFinishMessage();
+		characterKnockbackFinishMessage.knockedBackCharacter = c;
+		MessagePump.Instance.SendMessage(characterKnockbackFinishMessage);
 
 		return true;
 	}
@@ -938,6 +1158,16 @@ public class ActionController : SceneSingleton<ActionController>
 		stepCharacter = c;
 		stepItem = i;
 		stepAction = actionPattern;
+
+		if (c.GetComponent<Paralyzed>() != null)
+		{
+			stepRunning = false;
+			wasStep = false;
+			MovementController.Instance.onMoveComplete = null;
+			ShowAttackableTiles(stepCharacter, stepItem, stepAction);
+			return;
+		}
+
 		stepRunning = true;
 		wasStep = true;
 		MovementController.Instance.onMoveComplete = () =>
@@ -946,8 +1176,8 @@ public class ActionController : SceneSingleton<ActionController>
 			endActionIfNoTargets = true;
 			ShowAttackableTiles(stepCharacter, stepItem, stepAction);
 		};
-		MovementController.Instance.ShowMovement(c, 2);
-		if (MovementController.Instance.currentPossibleTiles.Count == 0)
+		MovementController.Instance.ShowMovement(c, 2, true);
+		if (MovementController.Instance.currentPossibleTiles.All(t => t.character == c))
 		{
 			ExecuteStep();
 		}
@@ -1094,6 +1324,8 @@ public class ActionController : SceneSingleton<ActionController>
 				reachableTile.ShowOverlay(Tile.OverlayType.PossibleAttck);
 			}
 		}
+
+		RefreshAttackWarnings();
 	}
 
 	void ShowAoETargeting()
@@ -1120,6 +1352,10 @@ public class ActionController : SceneSingleton<ActionController>
 			foreach (Tile targetedTile in targetedTiles)
 			{
 				targetedTile.HideOverlay(Tile.OverlayType.Selected);
+				if (markedTiles.Contains(targetedTile))
+				{
+					targetedTile.ShowOverlay(Tile.OverlayType.PossibleAttck);
+				}
 			}
 			targetedTiles.Clear();
 
@@ -1127,6 +1363,7 @@ public class ActionController : SceneSingleton<ActionController>
 			markedTilesForGameplay = new List<Tile>(targetedTiles);
 			foreach (Tile t in targetedTiles)
 			{
+				t.HideOverlay(Tile.OverlayType.PossibleAttck);
 				t.ShowOverlay(Tile.OverlayType.Selected);
 			}
 		}
@@ -1192,7 +1429,7 @@ public class ActionController : SceneSingleton<ActionController>
 		}
 		else if (aoeType == ActionPattern.AoEType.Burst)
 		{
-			if (lastMousedOverTile != null)
+			if (lastMousedOverTile != null && IsValidBurstCenter(lastMousedOverTile))
 			{
 				return TileGrid.Instance.GetAllTilesInRange(lastMousedOverTile, aoeRange);
 			}
@@ -1331,7 +1568,7 @@ public class ActionController : SceneSingleton<ActionController>
 	{
 		StatusEffect.StatusEffectInitData statusEffectInitData = new StatusEffect.StatusEffectInitData();
 		statusEffectInitData.magnitude = amount;
-		Burning effect = (Burning)c.AddStatusEffect(Type.GetType("Burning"), statusEffectInitData);
-		FloatingCombatNumberController.Instance.QueueFloatingCombatNumber(c, $"{effect.magnitude} burning");
+		c.AddStatusEffect(Type.GetType("Burning"), statusEffectInitData);
+		FloatingCombatNumberController.Instance.QueueFloatingCombatNumber(c, $"{amount} burning");
 	}
 }

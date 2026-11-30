@@ -8,33 +8,41 @@ public class Hunt : Card
 	Tuple<List<Tile>, Tile> route;
 	List<Tile> litRouteTiles;
 
-	bool IsIsolated(Character target)
+	const int isolatedMovement = 5;
+	const int closestMovement = 3;
+
+	public bool IsIsolated(Character target)
 	{
-		if (target.GetComponent<Downed>())
+		if (target.GetComponent<Recovering>())
 		{
 			return false;
 		}
-		return TileGrid.Instance.IsTargetIsolated(target, owningCharacter);
+		return TileGrid.Instance.IsTargetIsolated(target);
 	}
 
 	public override void Execute()
 	{
 		Dictionary<Character, Tuple<List<Tile>, Tile>> routes = RouteToAllClosestCharacters(true);
 
-		route = Util.FindSmallestRoute(routes, IsIsolated);
+		int maxRange = isolatedMovement + 1;
+
+		Dictionary<Character, Tuple<List<Tile>, Tile>> isolatedRoutes = new Dictionary<Character, Tuple<List<Tile>, Tile>>(routes);
+		Util.RemoveOutOfRangeRoutes(isolatedRoutes, maxRange);
+		route = Util.FindSmallestRoute(isolatedRoutes, IsIsolated);
+
 		if (route == null)
 		{
 			route = Util.FindSmallestRoute(routes, null);
+			maxRange = closestMovement + 1;
 		}
 
-		if (route == null)
+		if (route == null || !Util.ShortenPathToMaxRange(route, maxRange))
 		{
 			Debug.Log("No possible route");
 			Finish();
 			return;
 		}
 
-		Util.ShortenPathToMaxRange(route, owningCharacter.characterDefinition.movement + 1);
 
 		litRouteTiles = Util.ExpandPathTiles(route.Item1, owningCharacter);
 		AnimationController.Instance.ShowTiles(litRouteTiles, Tile.OverlayType.PossibleMovement, Route, ReturnFromRoute);
@@ -82,12 +90,12 @@ public class Hunt : Card
 		});
 	}
 
-	public static List<CardInstruction> GetCardInstructions(CardScriptableObject scriptableObject)
+	public static List<CardInstruction> GetCardInstructions(CardScriptableObject scriptableObject, Character character )
 	{
 		DisplayGrid.Instance.Clear(11, 8);
 		List<CardInstruction> instructions = new List<CardInstruction>();
-		instructions.Add(new CardInstruction("Move to closest isolated enemy"));
-		instructions.Add(new CardInstruction("or closest enemy if none isolated"));
+		instructions.Add(new CardInstruction($"Move up to {isolatedMovement} to the closest isolated enemy in range {isolatedMovement}"));
+		instructions.Add(new CardInstruction($"or move up to {closestMovement} toward the closest enemy"));
 		instructions.Add(new CardInstruction("Attack adjacent enemy for 1d6 damage"));
 		DisplayGrid.Instance.Show();
 

@@ -29,21 +29,17 @@ public class Prepared : StatusEffect
 		Destroy(this);
 	}
 
-	public override string GetDisplayName()
+	public override string GetStatusEffectKey()
 	{
 		return "Readied";
 	}
 
-	public override string GetEffectText()
-	{
-		return "Attack any hero that ends their movement adjacent to this character. Removed when a hero is downed.";
-	}
 
 	public static List<CardInstruction> GetCardInstructions()
 	{
 		DisplayGrid.Instance.Clear(11, 8);
 		List<CardInstruction> instructions = new List<CardInstruction>();
-		instructions.Add(new CardInstruction($"Attack any hero that ends their movement adjacent to this character. Removed when a hero is downed."));
+		instructions.Add(new CardInstruction(ExplanationItemRepository.Instance.GetExplanation("Readied").explanationContent));
 		return instructions;
 	}
 }

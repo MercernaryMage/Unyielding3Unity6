@@ -30,6 +30,13 @@ public class ActionTypes : MonoBehaviour
 			c2,
 			pattern,
 		};
+		string str = pattern.actionMessage;
+		if (pattern.storedPattern != null)
+		{
+			str = pattern.storedPattern.fakeActionMessage;
+		}
+		string finalString = string.Format(str, ActionController.GetColoredName(c1), ActionController.GetColoredName(c2));
+		CombatLogControl.Instance.AddEntry(finalString);
 		Type.GetType("ActionTypes").GetMethod(pattern.targetedAction.actionName).Invoke(null, paramsList);
 	}
 
@@ -41,6 +48,8 @@ public class ActionTypes : MonoBehaviour
 			t,
 			pattern,
 		};
+		string finalString = string.Format(pattern.actionMessage, ActionController.GetColoredName(c));
+		CombatLogControl.Instance.AddEntry(finalString);
 		Type.GetType("ActionTypes").GetMethod(pattern.targetedAction.actionName).Invoke(null, paramsList);
 	}
 
@@ -108,6 +117,8 @@ public class ActionTypes : MonoBehaviour
 			pattern,
 			alternate
 		};
+		string finalString = string.Format(pattern.actionMessage, ActionController.GetColoredName(c));
+		CombatLogControl.Instance.AddEntry(finalString);
 		Type.GetType("ActionTypes").GetMethod(pattern.instantAction.actionName).Invoke(null, paramsList);
 	}
 
@@ -131,7 +142,7 @@ public class ActionTypes : MonoBehaviour
 	static public void Scry(Character c1, Character c2, ActionPattern pattern)
 	{
 		
-		AICardDisplay.Instance.ShowCard(c2.cards[0].cardScriptableObject, CardDisplay.CardType.Card);
+		AICardDisplay.Instance.ShowCard(c2.cards[0].cardScriptableObject, CardDisplay.CardType.Card, c2.cards[0].owningCharacter);
 		c2.cards[0].isRevealed = true;
 		ActionController.Instance.EndAction();
 	}
@@ -241,6 +252,10 @@ public class ActionTypes : MonoBehaviour
 
 	static public Tuple<bool, string> AllowedToHealTarget(Character c1, Character c2, ActionPattern pattern)
 	{
+		if (c2.GetComponent<Recovering>())
+		{
+			return new Tuple<bool, string>(false, $"Recovering characters can't be healed.");
+		}
 		return new Tuple<bool, string>(c2.currentHP < c2.maxHP, $"{c2.displayName} is at full health");
 	}
 
@@ -267,15 +282,6 @@ public class ActionTypes : MonoBehaviour
 	static public Tuple<bool, string> DiqaulifyInstantActionOnTarget(Character c, Character c2, ActionPattern pattern)
 	{
 		return DoDisqualifierForInstantAction(c2, pattern.storedPattern);
-	}
-
-	static public Tuple<bool, string> IsScanableReactions(Character c1, Character c2, ActionPattern pattern)
-	{
-		if (c2.reactions.Count < 2)
-		{
-			return new Tuple<bool, string>(false, $"{c2.displayName} is not scannable");
-		}
-		return new Tuple<bool, string>(c2.characterDefinition.isScannable, $"{c2.displayName} is not scannable");
 	}
 
 	static public Tuple<bool, string> IsScanableCards(Character c1, Character c2, ActionPattern pattern)
@@ -333,6 +339,7 @@ public class ActionTypes : MonoBehaviour
 			c.actionCount += pattern.intParam;
 			FloatingCombatNumberController.Instance.QueueFloatingCombatNumber(c, $"+{pattern.intParam} actions");
 			PayActionPatternCost(c, pattern);
+			c.ResetActions(false);
 		}
 		
 	}
@@ -347,8 +354,16 @@ public class ActionTypes : MonoBehaviour
 
 		AnimationController.PlayEffect(c, pattern.effectScriptableObject, 1, () =>
 		{
-			BattleController.playerHasControl = true;
 			FloatingCombatNumberController.Instance.QueueFloatingCombatNumber(c, $"+{pattern.intParam} armor");
+			if (TurnControl.Instance.NeedsPump())
+			{
+				TurnControl.Instance.PumpWaitingEndTurnActions();
+			}
+			else
+			{
+				BattleController.playerHasControl = true;
+				UIController.Instance.heroDisplay.UpdateWithLastCharacter();
+			}
 		});
 	}
 
@@ -379,7 +394,7 @@ public class ActionTypes : MonoBehaviour
 	{
 		if (c.armor >= pattern.intParam)
 		{
-			return new Tuple<bool, string>(false, $"{c.displayName} has armor");
+			return new Tuple<bool, string>(false, $"{c.displayName} has more armor than this would give");
 		}
 		return new Tuple<bool, string>(true, "");
 	}

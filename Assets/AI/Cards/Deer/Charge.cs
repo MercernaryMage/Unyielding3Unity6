@@ -8,19 +8,20 @@ public class Charge : Card
 	Tuple<List<Tile>, Tile> route;
 	List<Tile> litRouteTiles;
 	TemplateLibrary.TilesAndDirection tilesAndDirection;
+	HashSet<Character> pushedCharacters = new HashSet<Character>();
 
 	public override void Execute()
 	{
+		pushedCharacters.Clear();
 		Dictionary<Character, Tuple<List<Tile>, Tile>> routes = RouteToAllClosestCharacters(true);
 		route = Util.FindSmallestRoute(routes, null);
 
-		if (route == null)
+		if (route == null || !Util.ShortenPathToMaxRange(route, owningCharacter.characterDefinition.movement + 1))
 		{
 			Finish();
 			return;
 		}
 
-		Util.ShortenPathToMaxRange(route, owningCharacter.characterDefinition.movement + 1);
 		litRouteTiles = Util.ExpandPathTiles(route.Item1, owningCharacter);
 		AnimationController.Instance.ShowTiles(litRouteTiles, Tile.OverlayType.PossibleMovement, ReturnFromShowingTiles, ReturnFromRoute);
 	}
@@ -75,7 +76,7 @@ public class Charge : Card
 			{
 				continue;
 			}
-			if (ahead.character != null && ahead.character.hero && ahead.character.GetComponent<Downed>() == null)
+			if (ahead.character != null && ahead.character.hero && ahead.character.GetComponent<Recovering>() == null)
 			{
 				heroes.Add(ahead.character);
 			}
@@ -118,7 +119,7 @@ public class Charge : Card
 					{
 						continue;
 					}
-					if (ahead.character.hero && ahead.character.GetComponent<Downed>() == null && !toPush.Contains(ahead.character))
+					if (ahead.character.hero && ahead.character.GetComponent<Recovering>() == null && !toPush.Contains(ahead.character))
 					{
 						toPush.Add(ahead.character);
 						changed = true;
@@ -190,6 +191,7 @@ public class Charge : Card
 		{
 			Tile anchor = TileGrid.Instance.FindCharacter(c)[0];
 			TileGrid.Instance.MoveCharacterToTile(c, TileGrid.Instance.GetTile(anchor.x + dx, anchor.y + dy));
+			pushedCharacters.Add(c);
 		}
 
 		TileGrid.Instance.MoveCharacterToTile(owningCharacter, TileGrid.Instance.GetTile(chargerTiles[0].x + dx, chargerTiles[0].y + dy));
@@ -199,13 +201,54 @@ public class Charge : Card
 
 	void AttackAfterPush()
 	{
-		tilesAndDirection = TemplateLibrary.Instance.ChopTargeting(owningCharacter);
+		ImposedControl.Instance.Run();
+		List<Character> pushed = new List<Character>(pushedCharacters);
+		foreach (Character c in pushedCharacters)
+		{
+			CharacterKnockbackFinishMessage characterKnockbackFinishMessage = new CharacterKnockbackFinishMessage();
+			characterKnockbackFinishMessage.knockedBackCharacter = c;
+			MessagePump.Instance.SendMessage(characterKnockbackFinishMessage);
+		}
+		pushedCharacters.Clear();
+
+		tilesAndDirection = null;
+		foreach (Character c in pushed)
+		{
+			if (!c.alive)
+			{
+				continue;
+			}
+			TemplateLibrary.TilesAndDirection candidate = TemplateLibrary.Instance.ChopTargetingTowardCharacter(owningCharacter, c);
+			if (candidate != null && TemplateHitsCharacter(candidate, c))
+			{
+				tilesAndDirection = candidate;
+				break;
+			}
+		}
+
+		if (tilesAndDirection == null)
+		{
+			tilesAndDirection = TemplateLibrary.Instance.ChopTargeting(owningCharacter);
+		}
+
 		if (tilesAndDirection == null)
 		{
 			Finish();
 			return;
 		}
 		AnimationController.Instance.ShowTiles(tilesAndDirection.tiles, Tile.OverlayType.PossibleAttck, ReturnFromShowingAttackTiles);
+	}
+
+	bool TemplateHitsCharacter(TemplateLibrary.TilesAndDirection template, Character c)
+	{
+		foreach (Tile t in template.tiles)
+		{
+			if (t.character == c)
+			{
+				return true;
+			}
+		}
+		return false;
 	}
 
 	void ReturnFromShowingAttackTiles()
@@ -225,7 +268,7 @@ public class Charge : Card
 		});
 	}
 
-	public static List<CardInstruction> GetCardInstructions(CardScriptableObject scriptableObject)
+	public static List<CardInstruction> GetCardInstructions(CardScriptableObject scriptableObject, Character character )
 	{
 		DisplayGrid.Instance.Clear(11, 8);
 		List<CardInstruction> instructions = new List<CardInstruction>();

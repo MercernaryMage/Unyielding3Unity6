@@ -1,4 +1,4 @@
-using System.Collections;
+﻿using System.Collections;
 using System.Collections.Generic;
 using Unity.VisualScripting;
 using UnityEngine;
@@ -19,24 +19,15 @@ public class SelectionManager : SceneSingleton<SelectionManager>
 	bool clickedUI = false;
 	bool cameraMoving = false;
 	bool cancelClicked = false;
+	bool mouseOverUI = false;
+	bool mouseDownRejected = false;
 
 	public GameObject cancelButton;
 
 	Tile lastMousedOverTile;
+	Tile lastPlacementTile;
 
-	public void TileClicked(Tile t)
-	{
-		List<RaycastResult> results = GetUIRaycast();
-		if (results.Count > 0)
-		{
-			return;
-		}
-
-		if (t.character != null)
-		{
-			UIController.Instance.ShowCharacter(t.character);
-		}
-	}
+	public GameObject terrainDescription;
 
 	List<RaycastResult> GetUIRaycast()
 	{
@@ -60,18 +51,25 @@ public class SelectionManager : SceneSingleton<SelectionManager>
 
 	public void Update()
 	{
+		bool mouseOverUILastFrame = mouseOverUI;
+		mouseOverUI = GetUIRaycast().Count > 0;
 		if (cancelClicked)
 		{
 			cancelClicked = false;
 			return;
 		}
+		if (Input.GetKeyDown(KeyCode.Space))
+		{
+			TurnControl.Instance.EndTurnClicked();
+		}
 		if (Input.GetMouseButtonDown(0))
 		{
+			mouseDownRejected = mouseOverUILastFrame;
 			clickVec = Input.mousePosition;
 			lastMousePos = Input.mousePosition;
-			panAllowed = GetUIRaycast().Count == 0;
+			panAllowed = !mouseDownRejected && GetUIRaycast().Count == 0;
 		}
-		//why 17.14f?  It's just some arbitrary height above the ground plane to make sure we don't clip into th ground.
+
 		if (Input.GetMouseButton(0) && panAllowed && !cameraMoving)
 		{
 			Vector3 mouseDelta = Input.mousePosition - lastMousePos;
@@ -82,6 +80,7 @@ public class SelectionManager : SceneSingleton<SelectionManager>
 				float scrollScaleY = 10 / Camera.main.orthographicSize * 27;
 				Camera.main.transform.position += Camera.main.transform.right * (-mouseDelta.x / scrollScaleX);
 				Camera.main.transform.position += Camera.main.transform.up * (-mouseDelta.y / scrollScaleY);
+				//why 17.14f?  It's just some arbitrary height above the ground plane to make sure we don't clip into th ground.
 				Camera.main.transform.position = new Vector3(Camera.main.transform.position.x,
 															 17.14f,
 															 Camera.main.transform.position.z);
@@ -124,12 +123,29 @@ public class SelectionManager : SceneSingleton<SelectionManager>
 			RotateCamera(-90);
 		}
 
+		if (GetUIRaycast().Count > 0)
+		{
+			if (lastMousedOverTile != null)
+			{
+				lastMousedOverTile.MouseExitTile();
+				lastMousedOverTile = null;
+			}
+			return;
+		}
+
 		float scroll = Input.GetAxis("Mouse ScrollWheel");
 		if (scroll != 0f)
 		{
 			scroll *= 4;
 			Camera.main.orthographicSize = Mathf.Clamp(Camera.main.orthographicSize - scroll, 3f, 10f);
 		}
+
+		if (BattleController.Instance.doingPlacement)
+		{
+			HandleInputForPlacement();
+			return;
+		}
+
 
 		Tile mousedOverTile = GetMousedOverTile();
 		if (mousedOverTile != lastMousedOverTile && lastMousedOverTile != null)
@@ -140,8 +156,9 @@ public class SelectionManager : SceneSingleton<SelectionManager>
 		{
 			mousedOverTile.MouseEnterTile();
 		}
+		lastMousedOverTile = mousedOverTile;
 
-		if (Input.GetMouseButton(2))
+		if (Input.GetMouseButton(2) || Input.GetKey(KeyCode.Z))
 		{
 			Tile newLOSTile = GetMousedOverTile();
 			if (LOSTile != newLOSTile)
@@ -152,7 +169,7 @@ public class SelectionManager : SceneSingleton<SelectionManager>
 			LOSTile = newLOSTile;
 			if (LOSTile != null)
 			{
-				LOSTile.ShowOverlay(Tile.OverlayType.Selected);
+				LOSTile.ShowOverlay(Tile.OverlayType.LOSOrigin);
 				if (LOSTile)
 				{
 					foreach (Tile t1 in TileGrid.Instance.tiles)
@@ -207,53 +224,52 @@ public class SelectionManager : SceneSingleton<SelectionManager>
 
 		if (Input.GetMouseButtonUp(0))
 		{
-
-			if ((clickVec - Input.mousePosition).magnitude > 3)
+			if (mouseDownRejected)
+			{
+				return;
+			}
+			if ((clickVec - Input.mousePosition).magnitude > 5)
+			{
+				return;
+			}
+			if (GetUIRaycast().Count > 0)
 			{
 				return;
 			}
 
+			Tile t = GetMousedOverTile();
 
-			List<RaycastResult> results = GetUIRaycast();
-
-			if (results.Count > 0)
+			if (t != null)
 			{
-				return;
-			}
-
-			if (MovementController.Instance.running)
-			{
-				if (MovementController.Instance.HandleClick())
+				if (MovementController.Instance.running)
 				{
-					return;
-				}
-			}
-			else if (ActionController.Instance.running)
-			{
-				if (ActionController.Instance.HandleClick())
-				{
-					return;
-				}
-			}
-
-			bool found = results.Count > 0;
-
-			if (!found)
-			{
-				Tile t = GetMousedOverTile();
-				if (t != null)
-				{
-					if (t.character == null)
+					if (ActionController.Instance.stepRunning && t.character != null &&
+						t.character == MovementController.Instance.movingCharacter)
 					{
-						UIController.Instance.NothingClicked();
+						ActionController.Instance.ExecuteStep();
+						return;
 					}
-					found = true;
+					if (MovementController.Instance.HandleClick())
+					{
+						return;
+					}
+				}
+				else if (ActionController.Instance.running)
+				{
+					if (ActionController.Instance.HandleClick())
+					{
+						return;
+					}
+				}
+
+				if (t.character != null)
+				{
+					UIController.Instance.ShowCharacter(t.character);
+					return;
 				}
 			}
-			if (!found)
-			{
-				UIController.Instance.NothingClicked();
-			}
+
+			UIController.Instance.NothingClicked();
 		}
 		else if (Input.GetMouseButtonUp(1))
 		{
@@ -282,7 +298,7 @@ public class SelectionManager : SceneSingleton<SelectionManager>
 	{
 		if (LOSTile != null)
 		{
-			LOSTile.HideOverlay(Tile.OverlayType.Selected);
+			LOSTile.HideOverlay(Tile.OverlayType.LOSOrigin);
 		}
 		LOSTile = null;
 		foreach (Tile t in losTiles)
@@ -316,6 +332,14 @@ public class SelectionManager : SceneSingleton<SelectionManager>
 
 	public void MouseEnterTile(Tile t)
 	{
+        if (t.tileScriptableObject.blocksLOS)
+        {
+			terrainDescription.SetActive(true);
+		}
+        if (t.character != null)
+		{
+			TurnControlDisplay.Instance.ChangeHighlightState(t.character, true);
+		}
 		MovementController.Instance.previousMousedTile = t;
 		if (MovementController.Instance.running)
 		{
@@ -329,19 +353,28 @@ public class SelectionManager : SceneSingleton<SelectionManager>
 
 	public void MouseExitTile(Tile t)
 	{
+		terrainDescription.SetActive(false);
+		if (t.character != null)
+		{
+			TurnControlDisplay.Instance.ChangeHighlightState(t.character, false);
+		}
 		MovementController.Instance.MouseExitTile(t);
+	}
+
+	Vector3 GetCameraPositionCenteredOnPosition(Vector3 targetPosition)
+	{
+		Vector3 camForward = Camera.main.transform.forward;
+		float s = (targetPosition.y - Camera.main.transform.position.y) / camForward.y;
+		return new Vector3(
+			targetPosition.x - camForward.x * s,
+			Camera.main.transform.position.y,
+			targetPosition.z - camForward.z * s
+		);
 	}
 
 	Vector3 GetCameraPositionCenteredOnCharacter(Character targetCharacter)
 	{
-		Vector3 tokenPos = targetCharacter.token.transform.position;
-		Vector3 camForward = Camera.main.transform.forward;
-		float s = (tokenPos.y - Camera.main.transform.position.y) / camForward.y;
-		return new Vector3(
-			tokenPos.x - camForward.x * s,
-			Camera.main.transform.position.y,
-			tokenPos.z - camForward.z * s
-		);
+		return GetCameraPositionCenteredOnPosition(targetCharacter.token.transform.position);
 	}
 
 	public void CenterCameraOnCharacter(Character targetCharacter)
@@ -353,10 +386,43 @@ public class SelectionManager : SceneSingleton<SelectionManager>
 		Camera.main.transform.position = GetCameraPositionCenteredOnCharacter(targetCharacter);
 	}
 
+	public void MoveCameraToPosition(Character targetCharacter)
+	{
+		Camera.main.transform.position = GetCameraPositionCenteredOnCharacter(targetCharacter);
+	}
+
+	public void MoveCameraToPosition(Tile tile)
+	{
+		Camera.main.transform.position = GetCameraPositionCenteredOnPosition(tile.transform.position);
+	}
+
 	public float SnapCameraToCharacter(Character targetCharacter)
 	{
-		Vector3 finalPos = GetCameraPositionCenteredOnCharacter(targetCharacter);
+		return SnapCameraToFinalPosition(GetCameraPositionCenteredOnCharacter(targetCharacter));
+	}
 
+	public float SnapCameraToTile(Tile targetTile)
+	{
+		return SnapCameraToFinalPosition(GetCameraPositionCenteredOnPosition(targetTile.transform.position));
+	}
+
+	public float SnapCameraToPosition(Vector3 position)
+	{
+		return SnapCameraToFinalPosition(GetCameraPositionCenteredOnPosition(position));
+	}
+
+	public void FinishCameraSnap()
+	{
+		foreach (GlobalPositionLerp positionLerp in Camera.main.GetComponents<GlobalPositionLerp>())
+		{
+			positionLerp.callbackFunction = null;
+			Destroy(positionLerp);
+		}
+		cameraMoving = false;
+	}
+
+	float SnapCameraToFinalPosition(Vector3 finalPos)
+	{
 		GlobalPositionLerp globalPositionLerp = Camera.main.AddComponent<GlobalPositionLerp>();
 		float runTime = (Camera.main.transform.position - finalPos).magnitude / 15.0f;
 		globalPositionLerp.runTime = runTime;
@@ -371,5 +437,54 @@ public class SelectionManager : SceneSingleton<SelectionManager>
 		globalPositionLerp.Init();
 
 		return runTime;
+	}
+
+	void HandleInputForPlacement()
+	{
+		Tile mousedOverTile = GetMousedOverTile();
+		if (mousedOverTile != null && !BattleController.Instance.IsPlacementTile(mousedOverTile))
+		{
+			mousedOverTile = null;
+		}
+
+		if (mousedOverTile != lastPlacementTile)
+		{
+			if (lastPlacementTile != null)
+			{
+				lastPlacementTile.HideOverlay(Tile.OverlayType.Selected);
+				lastPlacementTile.ShowOverlay(Tile.OverlayType.PossibleMovement);
+			}
+			if (mousedOverTile != null)
+			{
+				mousedOverTile.HideOverlay(Tile.OverlayType.PossibleMovement);
+				mousedOverTile.ShowOverlay(Tile.OverlayType.Selected);
+			}
+			lastPlacementTile = mousedOverTile;
+		}
+
+		BattleController.Instance.SetPlacementPreviewTile(mousedOverTile);
+
+		if (!Input.GetMouseButtonUp(0))
+		{
+			return;
+		}
+		if (mouseDownRejected)
+		{
+			return;
+		}
+		if ((clickVec - Input.mousePosition).magnitude > 5)
+		{
+			return;
+		}
+		if (GetUIRaycast().Count > 0)
+		{
+			return;
+		}
+		if (mousedOverTile == null)
+		{
+			return;
+		}
+
+		BattleController.Instance.TileClicked(mousedOverTile);
 	}
 }

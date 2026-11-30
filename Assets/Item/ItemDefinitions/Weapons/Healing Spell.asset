@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Healing Spell
   m_EditorClassIdentifier: 
   displayName: Healing Spell
-  itemImage: {fileID: 0}
+  itemImage: {fileID: 21300000, guid: 0e49e369a64787945bb894e6082a0594, type: 3}
   weight: 0
   weapon: 1
   slotType: 1
@@ -29,17 +29,20 @@ MonoBehaviour:
     attack: 0
     physical: 0
     ranged: 1
+    other: 0
     range: 4
     threatRange: 0
     accuracy: 0
-    damageString: 
+    damageString: 2
     aoeType: 0
     aoeRange: 0
     chargesTaken: 0
     disqualifierFunc: 
     intParam: 0
     stringParam: 
+    chargeEffectScriptableObject: {fileID: 0}
     effectScriptableObject: {fileID: 11400000, guid: c9590e6d7be7aca4893587a6cc83aa8c, type: 2}
+    hitEffectScriptableObject: {fileID: 0}
     keywords:
     - Ranged
     postActionCommands: []
@@ -53,10 +56,12 @@ MonoBehaviour:
       targetType: 0
       actionName: Heal
       disqualiferFunction: AllowedToHealTarget
-    actionDescription: Heals a target for 1d6 HP
+    actionDescription: Heals a target for 2 HP
     actionDescriptionFunction: 
+    actionMessage: 
+    fakeActionMessage: 
     uniqueName: 
     forcedTarget: {fileID: 0}
     cannotBeUsedOnOthers: 0
-  keywords: Ranged
+  keywords: 
   displayable: 1

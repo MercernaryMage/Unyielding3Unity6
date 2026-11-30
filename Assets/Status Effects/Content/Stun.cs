@@ -12,13 +12,18 @@ public class Stun : StatusEffect
 		}
 	}
 
-	public override string GetDisplayName()
+	public override string GetStatusEffectKey()
 	{
 		return "Stunned";
 	}
 
-	public override string GetEffectText()
+	public override bool IconShouldPulse()
 	{
-		return "Cannot take actions or move.  Will be removed at the end of the units turn.";
+		return true;
+	}
+
+	public override string GetIconName()
+	{
+		return "status_symbol_stunned";
 	}
 }

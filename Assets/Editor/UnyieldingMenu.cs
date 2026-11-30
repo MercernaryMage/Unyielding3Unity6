@@ -5,6 +5,7 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using UnityEngine.UI;
 
 public class UnyieldingMenu
 {
@@ -13,7 +14,8 @@ public class UnyieldingMenu
 	{
 		string scenePath = "Assets/Scenes/Combat.unity";
 
-		Type[] exemptTypes = new Type[] { typeof(DebugShowText), typeof(DebugKeyboardCommands) };
+		Type[] exemptTypes = new Type[] { typeof(DebugShowText), typeof(DebugKeyboardCommands),
+		typeof(DebugShowCard)};
 		HashSet<string> exemptGuids = new HashSet<string>();
 		foreach (Type exemptType in exemptTypes)
 		{
@@ -108,7 +110,10 @@ public class UnyieldingMenu
 			}
 		}
 
-		if (disabledCount > 0)
+		int useDebugMapCount = DisableUseDebugMap(lines, scenePath);
+		int changedCount = disabledCount + useDebugMapCount;
+
+		if (changedCount > 0)
 		{
 			File.WriteAllText(scenePath, string.Join(newline, lines));
 			AssetDatabase.ImportAsset(scenePath);
@@ -120,7 +125,45 @@ public class UnyieldingMenu
 			Debug.LogWarning("Combat.unity is currently open in the editor; reload it (or discard and reopen) to pick up the changes made on disk.");
 		}
 
-		Debug.Log($"Disable All Debug In Combat: disabled {disabledCount} components on Debug Code");
+		Debug.Log($"Disable All Debug In Combat: disabled {disabledCount} components on Debug Code and turned off {useDebugMapCount} useDebugMap on MapBuilder");
+	}
+
+	static int DisableUseDebugMap(string[] lines, string scenePath)
+	{
+		string mapBuilderGuid = FindScriptGuid(typeof(MapBuilder));
+
+		for (int i = 0; i < lines.Length; ++i)
+		{
+			if (!lines[i].StartsWith("--- !u!114 &"))
+			{
+				continue;
+			}
+
+			bool isMapBuilder = false;
+			int useDebugMapLineIndex = -1;
+			for (int j = i + 1; j < lines.Length && !lines[j].StartsWith("--- "); ++j)
+			{
+				if (lines[j].StartsWith("  m_Script:") && lines[j].Contains(mapBuilderGuid))
+				{
+					isMapBuilder = true;
+				}
+				else if (lines[j].StartsWith("  useDebugMap:"))
+				{
+					useDebugMapLineIndex = j;
+				}
+			}
+
+			if (!isMapBuilder)
+			{
+				continue;
+			}
+
+			lines[useDebugMapLineIndex] = "  useDebugMap: 0";
+			return 1;
+		}
+
+		Debug.LogError($"Could not find a MapBuilder in {scenePath}");
+		return 0;
 	}
 
 	static string FindScriptGuid(Type type)
@@ -163,5 +206,38 @@ public class UnyieldingMenu
 		GameObject tileSOCollectionObj = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Resources/TileScriptableObjectCollection.prefab");
 		TileScriptableObjectCollection tileSOCollection = tileSOCollectionObj.GetComponent<TileScriptableObjectCollection>();
 		TileScriptableObjectCollectionEditor.FilloutData(tileSOCollection);
+
+		GameObject explanationItemCollectionObj = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Resources/ExplanationItemCollection.prefab");
+		ExplanationItemCollection explanationItemCollection = explanationItemCollectionObj.GetComponent<ExplanationItemCollection>();
+		ExplanationItemCollectionEditor.FilloutData(explanationItemCollection);
+
+		GameObject swatchCollectionObj = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Resources/SwatchCollection.prefab");
+		SwatchCollection swatchCollection = swatchCollectionObj.GetComponent<SwatchCollection>();
+		SwatchCollectionEditor.FilloutData(swatchCollection);
+
+		GameObject soundCollectionObj = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Resources/SoundCollection.prefab");
+		SoundCollection soundCollection = soundCollectionObj.GetComponent<SoundCollection>();
+		SoundCollectionEditor.FilloutData(soundCollection);
+	}
+
+	[MenuItem("Unyielding/Do Random Code")]
+	static void DoRandomCode()
+	{
+		//Fill this out but delete it later
+		string[] guids = AssetDatabase.FindAssets("t:AudioClip");
+
+		foreach (string guid in guids)
+		{
+			string path = AssetDatabase.GUIDToAssetPath(guid);
+			AudioClip clip = AssetDatabase.LoadAssetAtPath<AudioClip>(path);
+
+			SoundScriptableObject sound = new SoundScriptableObject();
+			sound.clip = clip;
+
+			string assetPath = Path.ChangeExtension(path, ".asset");
+			AssetDatabase.CreateAsset(sound, assetPath);
+		}
+
+		AssetDatabase.SaveAssets();
 	}
 }

@@ -12,7 +12,7 @@ public class Roar : Card
 		targets = new List<Character>();
 		foreach (Character hero in BattleController.Instance.heroes)
 		{
-			if (!hero.alive || hero.IsDowned())
+			if (!hero.alive || hero.IsRecovering())
 			{
 				continue;
 			}
@@ -63,11 +63,11 @@ public class Roar : Card
 		});
 	}
 
-	public static List<CardInstruction> GetCardInstructions(CardScriptableObject scriptableObject)
+	public static List<CardInstruction> GetCardInstructions(CardScriptableObject scriptableObject, Character character )
 	{
 		DisplayGrid.Instance.Clear(11, 8);
 		List<CardInstruction> instructions = new List<CardInstruction>();
-		instructions.Add(new CardInstruction("Apply Weakened to all non-adjacent enemies"));
+		instructions.Add(new CardInstruction("Apply <u>Weakened</u> to all non-adjacent enemies"));
 		DisplayGrid.Instance.Show();
 		return instructions;
 	}

@@ -23,19 +23,10 @@ public class Swoop : Card
 	void ReturnFromShowingTiles()
 	{
 		int size = owningCharacter.characterDefinition.size;
-		Tuple<int, int> dir = TileGrid.directions[(int)tilesAndDirection.direction];
-		Tile startTile = TileGrid.Instance.FindCharacter(owningCharacter)[0];
-		List<Tile> trail = Trample.GetTramplePath(owningCharacter, startTile, dir, size);
-		TileGrid.Instance.RouteAICharacterToTile(owningCharacter, trail, ReturnFromRoute, false, false);
+		Trample.DoTrample(owningCharacter, tilesAndDirection, size, Finish, 6);
 	}
 
-	void ReturnFromRoute()
-	{
-		int size = owningCharacter.characterDefinition.size;
-		Trample.DoTrample(owningCharacter, tilesAndDirection, size, Finish);
-	}
-
-	public static List<CardInstruction> GetCardInstructions(CardScriptableObject scriptableObject)
+	public static List<CardInstruction> GetCardInstructions(CardScriptableObject scriptableObject, Character character )
 	{
 		DisplayGrid.Instance.Clear(11, 8);
 		List<CardInstruction> instructions = new List<CardInstruction>();
@@ -43,7 +34,7 @@ public class Swoop : Card
 		instructions.Add(new CardInstruction("that hits the most enemies"));
 		instructions.Add(new CardInstruction());
 		instructions.Add(new CardInstruction("Deal 1d6 damage to each target"));
-		instructions.Add(new CardInstruction("Stun on hit"));
+		instructions.Add(new CardInstruction("<u>Stunned</u> on hit"));
 		DisplayGrid.Instance.Show();
 		return instructions;
 	}

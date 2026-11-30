@@ -59,7 +59,7 @@ public class TemplateLibrary : SceneSingleton<TemplateLibrary>
 			int currentCharacterCount = 0;
 			foreach (Tile t in tilesGroups[i])
 			{
-				if (t.character != null && t.character.hero && !t.character.IsDowned())
+				if (t.character != null && t.character.hero && !t.character.IsRecovering())
 				{
 					++currentCharacterCount;
 				}
@@ -268,6 +268,31 @@ public class TemplateLibrary : SceneSingleton<TemplateLibrary>
 		return BuildDirectionResult(tiles, direction);
 	}
 
+	public TilesAndDirection SizeSquareTargeting(Character originCharacter)
+	{
+		List<Tile>[] characterAndDirectionGroupings = new List<Tile>[]
+		{
+			new List<Tile>(),
+			new List<Tile>(),
+			new List<Tile>(),
+			new List<Tile>()
+		};
+
+		for (int i = 0; i < 4; ++i)
+		{
+			characterAndDirectionGroupings[i] = GetTilesInMatchedSizeCardinalDirection(originCharacter, originCharacter.characterDefinition.size, i);
+		}
+
+		return GetLargestDirection(characterAndDirectionGroupings);
+	}
+
+	public TilesAndDirection SizeSquareTargetingTowardCharacter(Character originCharacter, Character target)
+	{
+		Direction direction = TileGrid.Instance.GetFacingDirection(originCharacter, target);
+		List<Tile> tiles = GetTilesInMatchedSizeCardinalDirection(originCharacter, originCharacter.characterDefinition.size, (int)direction);
+		return BuildDirectionResult(tiles, direction);
+	}
+
 	public TilesAndDirection ConeTargeting(Character originCharacter, int range)
 	{
 		List<Tile>[] characterAndDirectionGroupings = new List<Tile>[]
@@ -378,13 +403,14 @@ public class TemplateLibrary : SceneSingleton<TemplateLibrary>
 			null
 		};
 
-		
+		Tile startTile = TileGrid.Instance.FindCharacter(originCharacter)[0];
 		for (int i = 0; i < 4; ++i)
 		{
-			tileAndDirectionGroupings[i] = GetTilesInMatchedSizeCardinalDirection(originCharacter, range, i);
+			int reachableRange = Trample.GetTramplePath(originCharacter, startTile, TileGrid.directions[i], range).Count;
+			tileAndDirectionGroupings[i] = GetTilesInMatchedSizeCardinalDirection(originCharacter, reachableRange, i);
 			foreach (Tile t in tileAndDirectionGroupings[i])
 			{
-				if (t.character && t.character.hero && t.character.GetComponent<Downed>() == null)
+				if (t.character && t.character.hero && t.character.GetComponent<Recovering>() == null)
 				{
 					characterAndDirectionGroupings[i].Add(t.character);
 				}

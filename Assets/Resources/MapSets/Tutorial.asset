@@ -15,10 +15,12 @@ MonoBehaviour:
   setName: Tutorial
   setDescription: 
   maps:
-  - TestMap.txt
-  - TestMap2.txt
-  - TestMap3.txt
+  - Tutorial0
+  - Tutorial1
+  - Tutorial2
+  - Tutorial3
   configurations:
+  - Tutorial/Tutorial0
   - Tutorial/Tutorial1
   - Tutorial/Tutorial2
   - Tutorial/Tutorial3

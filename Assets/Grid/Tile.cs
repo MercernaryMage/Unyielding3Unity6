@@ -1,7 +1,5 @@
-using JetBrains.Annotations;
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.EventSystems;
 using static Tile;
 
 public class Tile : MonoBehaviour
@@ -11,7 +9,10 @@ public class Tile : MonoBehaviour
 		PossibleMovement,
 		Selected,
 		PossibleAttck,
-		BlockedLOS
+		BlockedLOS,
+		TileWarning,
+		LOSOrigin,
+		TileWarningFollow
 	}
 
 	public TileScriptableObject tileScriptableObject;
@@ -45,14 +46,11 @@ public class Tile : MonoBehaviour
 	static readonly int foundationWestId = Shader.PropertyToID("_West");
 	static readonly int submergedBankProjectionId = Shader.PropertyToID("_SubmergedBankProjection");
 
-	void Start()
-	{
-		if (overlay != null)
-		{
-			overlay.TurnOffOverlay();
-		}
-		activeOverlays.Clear();
-	}
+	List<Card> cardWarnings = new List<Card>();
+
+	int warningCount;
+	int followWarningCount;
+	bool warningCardShown;
 
 	public void Init(int x, int y, GameObject m, GameObject o)
 	{
@@ -66,6 +64,7 @@ public class Tile : MonoBehaviour
 	public void EnterTile(Character character)
 	{
 		this.character = character;
+		ImposedControl.Instance.SetDirty();
 	}
 
 	public void PlaceInTile(Character character)
@@ -153,19 +152,32 @@ public class Tile : MonoBehaviour
 		BattleController.Instance.RequestRunDuckers();
 	}
 
-	public void OnMouseDown()
-	{
-		SelectionManager.Instance.TileClicked(this);
-	}
-
 	public void MouseEnterTile()
 	{
 		SelectionManager.Instance.MouseEnterTile(this);
+		if (character != null)
+		{
+			character.selectionVisual.SetActive(true);
+		}
+		if (cardWarnings.Count > 0 && !warningCardShown)
+		{
+			warningCardShown = true;
+			AICardDisplay.Instance.ShowCard(cardWarnings[0].cardScriptableObject, CardDisplay.CardType.Card, cardWarnings[0].owningCharacter);
+		}
 	}
 
 	public void MouseExitTile()
 	{
 		SelectionManager.Instance.MouseExitTile(this);
+		if (character != null)
+		{
+			character.selectionVisual.SetActive(false);
+		}
+		if (warningCardShown)
+		{
+			warningCardShown = false;
+			AICardDisplay.Instance.SoftDismiss(.3f);
+		}
 	}
 
 	public void PerformDuckCheck()
@@ -188,8 +200,8 @@ public class Tile : MonoBehaviour
 			RaycastHit[] hits = Physics.RaycastAll(pos, Camera.main.transform.position - pos);
 			foreach (RaycastHit hit in hits)
 			{
-				PropDucker ducker = hit.collider.gameObject.GetComponent<PropDucker>();
-				if (ducker != null)
+				PropDucker[] duckers = hit.collider.gameObject.GetComponents<PropDucker>();
+				foreach (PropDucker ducker in duckers)
 				{
 					ducker.Duck();
 				}
@@ -295,12 +307,71 @@ public class Tile : MonoBehaviour
 		waterRenderer.SetPropertyBlock(waterPropertyBlock);
 	}
 
-	public void SetOutline(bool north, bool south, bool west, bool east)
+	public void ClearOutline()
+	{
+		MeshRenderer meshRenderer = outline.GetComponent<MeshRenderer>();
+		meshRenderer.material.SetFloat("_FrontFace", 0);
+		meshRenderer.material.SetFloat("_BackFace", 0);
+		meshRenderer.material.SetFloat("_LeftFace", 0);
+		meshRenderer.material.SetFloat("_RightFace", 0);
+	}
+
+	public void SetOutline(bool north, bool south, bool west, bool east, Color color)
 	{
 		MeshRenderer meshRenderer = outline.GetComponent<MeshRenderer>();
 		meshRenderer.material.SetFloat("_FrontFace", north ? 1 : 0);
 		meshRenderer.material.SetFloat("_BackFace", south ? 1 : 0);
 		meshRenderer.material.SetFloat("_LeftFace", west ? 1 : 0);
 		meshRenderer.material.SetFloat("_RightFace", east ? 1 : 0);
+		meshRenderer.material.SetColor("_BaseColor", color);
+	}
+
+	public void AddWarning(OverlayType type, Card c)
+	{
+		cardWarnings.Add(c);
+		if (type == OverlayType.TileWarningFollow)
+		{
+			++followWarningCount;
+			if (followWarningCount == 1)
+			{
+				overlay.Set(type);
+			}
+		}
+		else
+		{
+			++warningCount;
+			if (warningCount == 1)
+			{
+				overlay.Set(type);
+			}
+		}
+		UpdateFlicker();
+	}
+
+	void UpdateFlicker()
+	{
+		overlay.SetFlicker(warningCount + followWarningCount >= 2);
+	}
+
+	public void RemoveWarning(OverlayType type, Card c)
+	{
+		cardWarnings.Remove(c);
+		if (type == OverlayType.TileWarningFollow)
+		{
+			--followWarningCount;
+			if (followWarningCount == 0)
+			{
+				overlay.TurnOffWarning(type);
+			}
+		}
+		else
+		{
+			--warningCount;
+			if (warningCount == 0)
+			{
+				overlay.TurnOffWarning(type);
+			}
+		}
+		UpdateFlicker();
 	}
 }

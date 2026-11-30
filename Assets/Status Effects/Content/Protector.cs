@@ -38,7 +38,7 @@ public class Protector : StatusEffect
 			{
 				if (message.defender.alive && character.alive)
 				{
-                    AICardDisplay.Instance.ShowFakeCard(GetDisplayName(), GetEffectText());
+                    AICardDisplay.Instance.ShowFakeCard(GetExplanationName(), GetExplanationContent());
 					ActionController.Instance.AttackCharacter(message.attacker, character, new ActionController.AttackProfile(1, 6, 0));
 				}
 
@@ -48,22 +48,17 @@ public class Protector : StatusEffect
         );
 	}
 
-    public override string GetDisplayName()
+    public override string GetStatusEffectKey()
     {
         return "Protector";
     }
 
-    public override string GetEffectText()
-    {
-        return "When an adjacent ally is hit by an adjacent attacker, this character counterattacks.";
-    }
 
 	public static List<CardInstruction> GetCardInstructions()
 	{
 		DisplayGrid.Instance.Clear(11, 8);
 		List<CardInstruction> instructions = new List<CardInstruction>();
-		instructions.Add(new CardInstruction($"When an adjacent ally is hit by an adjacent attacker, this character counterattacks."));
-		instructions.Add(new CardInstruction($"Play this characters next card"));
+		instructions.Add(new CardInstruction(ExplanationItemRepository.Instance.GetExplanation("Protector").explanationContent));
 
 		return instructions;
 	}

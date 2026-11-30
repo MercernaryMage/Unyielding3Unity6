@@ -27,21 +27,17 @@ public class Defend : StatusEffect
         preDamageDealtMessage.hasResistance = true;
     }
 
-    public override string GetDisplayName()
+    public override string GetStatusEffectKey()
     {
         return "Defend";
     }
 
-    public override string GetEffectText()
-    {
-        return "Movement is halved. Takes half damage from all sources.";
-    }
 
 	public static List<CardInstruction> GetCardInstructions()
 	{
 		DisplayGrid.Instance.Clear(11, 8);
 		List<CardInstruction> instructions = new List<CardInstruction>();
-		instructions.Add(new CardInstruction($"Movement is halved. Takes half damage from all sources."));
+		instructions.Add(new CardInstruction(ExplanationItemRepository.Instance.GetExplanation("Defend").explanationContent));
 		instructions.Add(new CardInstruction($"Play this characters next card"));
 
 		return instructions;

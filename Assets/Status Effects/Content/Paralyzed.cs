@@ -2,6 +2,11 @@ using UnityEngine;
 
 public class Paralyzed : StatusEffect
 {
+	public override void DoStack(StatusEffectInitData data)
+	{
+		character.currentMovement = 0;
+	}
+
 	public override void CharacterStartTurn(CharacterStartTurnMessage characterStartTurnMessage)
 	{
 		if (characterStartTurnMessage.character != character)
@@ -17,16 +22,25 @@ public class Paralyzed : StatusEffect
 		{
 			return;
 		}
+		if (character.GetComponent<Shackled>() != null)
+		{
+			return;
+		}
 		Destroy(this);
 	}
 
-	public override string GetDisplayName()
+	public override string GetStatusEffectKey()
 	{
 		return "Paralyzed";
 	}
 
-	public override string GetEffectText()
+	public override string GetIconName()
 	{
-		return "Loses all movement at the start of their turn. Removed at the end of their turn.";
+		return "status_symbol_paralyzed";
+	}
+
+	public override bool IconShouldPulse()
+	{
+		return true;
 	}
 }

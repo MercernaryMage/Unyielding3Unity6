@@ -2,9 +2,6 @@ using System.Collections.Generic;
 using UnityEngine;
 using System;
 using System.Linq;
-using UnityEditor.VersionControl;
-using UnityEngine.TextCore.Text;
-using UnityEditor;
 
 public enum Direction
 {
@@ -30,8 +27,6 @@ public class TileGrid : SceneSingleton<TileGrid>
 	public int width;
 	public int height;
 
-	List<Tile> outlinedTiles = new List<Tile>();
-
 	public void Init(int w, int h, List<Tile> tileCollection)
 	{
 		tiles = tileCollection;
@@ -42,23 +37,47 @@ public class TileGrid : SceneSingleton<TileGrid>
 	//AI moving
 	public void RouteAICharacterToTile(Character character, List<Tile> tiles, Action callback, bool moveCharacter = true, bool provokeReactions = true, bool isReaction = false)
 	{
+		//Pathfinding may pass through allies, and truncated routes (ShortenPathToMaxRange)
+		//can leave the path ending on an occupied tile. Trim the tail back to the last tile
+		//where the character's whole footprint legally fits so it never stops on another character.
+		tiles = new List<Tile>(tiles);
+		while (tiles.Count > 1 && !WouldCharacterFitAtTile(character, tiles[tiles.Count - 1]))
+		{
+			tiles.RemoveAt(tiles.Count - 1);
+		}
+
 		CharacterStartMovementMessage characterStartMovementMessage = new CharacterStartMovementMessage();
 		characterStartMovementMessage.movingCharacter = character;
 		characterStartMovementMessage.provokeTriggers = provokeReactions;
-		MessagePump.Instance.SendMessage(characterStartMovementMessage);
+		if (tiles.Count > 1)
+		{
+			MessagePump.Instance.SendMessage(characterStartMovementMessage);
+		}
 		Action continueAction = () =>
 		{
 			ActionController.Instance.running = false;
-			PathFollower pathFollower = character.token.gameObject.AddComponent<PathFollower>();
 			Action encasingFunction = () =>
 			{
 				if (isReaction)
 				{
 					ActionController.Instance.running = true;
 				}
+				ImposedControl.Instance.Run();
 				callback();
 			};
-			pathFollower.Set(character, tiles, encasingFunction, moveCharacter);
+			if (AnimationController.Instance.skipAnimations)
+			{
+				if (tiles.Count > 1)
+				{
+					TeleportCharacterToTile(character, tiles[tiles.Count - 2], tiles[tiles.Count - 1], moveCharacter);
+				}
+				encasingFunction();
+			}
+			else
+			{
+				PathFollower pathFollower = character.token.gameObject.AddComponent<PathFollower>();
+				pathFollower.Set(character, tiles, encasingFunction, moveCharacter);
+			}
 		};
 		Action abandonAction = () =>
 		{
@@ -68,7 +87,7 @@ public class TileGrid : SceneSingleton<TileGrid>
 			}
 			if (character.hero)
 			{
-				HeroDisplayRouter.Instance.mainDisplay.Hide(true);
+				UIController.Instance.heroDisplay.Hide(true);
 			}
 			else
 			{
@@ -91,6 +110,25 @@ public class TileGrid : SceneSingleton<TileGrid>
 			List<Tile> targetTiles = FindCharacter(character);
 			TriggerDisplay.Instance.ShowTriggerMenu(characterStartMovementMessage.raisedTriggers, continueAction, abandonAction, targetTiles);
 		}
+	}
+
+	public void TeleportCharacterToTile(Character character, Tile facingFromTile, Tile destination, bool moveCharacter)
+	{
+		character.token.transform.position = destination.transform.position + GetTokenOffset(character);
+		character.SetFacing(GetFacingDirection(facingFromTile, destination));
+		if (moveCharacter)
+		{
+			MoveCharacterToTile(character, destination);
+		}
+		SelectionManager.Instance.FinishCameraSnap();
+		SelectionManager.Instance.MoveCameraToPosition(character);
+	}
+
+	public Vector3 GetTokenOffset(Character character)
+	{
+		return new Vector3(character.characterDefinition.size - 1,
+					0,
+					character.characterDefinition.size - 1);
 	}
 
 	public void MoveCharacterToTile(Character character, Tile t)
@@ -233,6 +271,43 @@ public class TileGrid : SceneSingleton<TileGrid>
 		return outTiles;
 	}
 
+	public List<Tile> GetSurroundingTiles(Tile t)
+	{
+		List<Tile> outTiles = GetAdjacentTiles(t);
+		if (t.x - 1 >= 0 && t.y - 1 >= 0)
+		{
+			outTiles.Add(GetTile(t.x - 1, t.y - 1));
+		}
+		if (t.x + 1 < width && t.y + 1 < height)
+		{
+			outTiles.Add(GetTile(t.x + 1, t.y + 1));
+		}
+
+		if (t.x + 1 < width && t.y - 1 >= 0)
+		{
+			outTiles.Add(GetTile(t.x + 1, t.y - 1));
+		}
+		if (t.x - 1 >= 0 && t.y + 1 < height)
+		{
+			outTiles.Add(GetTile(t.x - 1, t.y + 1));
+		}
+
+		return outTiles;
+	}
+
+	public List<Tile> GetSurroundingTiles(Character c)
+	{
+		List<Tile> outTiles = new List<Tile>();
+		List<Tile> characterTiles = FindCharacter(c);
+		foreach (Tile characterTile in characterTiles)
+		{
+			outTiles.AddRange(GetSurroundingTiles(characterTile));
+		}
+		outTiles = outTiles.Distinct().ToList();
+
+		return outTiles;
+	}
+
 	public bool AreTilesAdjacent(Tile t0, Tile t1)
 	{
 		List<Tuple<int, int>> directions = new List<Tuple<int, int>>()
@@ -288,6 +363,7 @@ public class TileGrid : SceneSingleton<TileGrid>
 		{
 			t.character = null;
 		}
+		ImposedControl.Instance.SetDirty();
 	}
 
 	public bool WouldCharacterFitAtTile(Character c, Tile tile)
@@ -511,6 +587,36 @@ public class TileGrid : SceneSingleton<TileGrid>
 		return false;
 	}
 
+	public static List<Character> GetCharactersOnTiles(List<Tile> tiles)
+	{
+		List<Character> characters = new List<Character>();
+		foreach (Tile t in tiles)
+		{
+			if (t.character != null && !characters.Contains(t.character))
+			{
+				characters.Add(t.character);
+			}
+		}
+
+		return characters;
+	}
+
+	public static void AddWarnings(List<Tile> tiles, Card c, Tile.OverlayType type = Tile.OverlayType.TileWarning)
+	{
+		foreach (Tile t in tiles)
+		{
+			t.AddWarning(type, c);
+		}
+	}
+
+	public static void RemoveWarnings(List<Tile> tiles, Card c, Tile.OverlayType type = Tile.OverlayType.TileWarning)
+	{
+		foreach (Tile t in tiles)
+		{
+			t.RemoveWarning(type, c);
+		}
+	}
+
 	public static bool AreTilesCardinal(Tile t0, Tile t1)
 	{
 		return t0.x == t1.x || t0.y == t1.y;
@@ -610,28 +716,21 @@ public class TileGrid : SceneSingleton<TileGrid>
 		return outTiles;
 	}
 
-	public void OutlineTiles(List<Tile> tilesToOutline)
+	//Every tile within range of any tile the character occupies, counted once.
+	public List<Tile> GetAllTilesInRangeOfCharacter(Character c, int range)
 	{
-		ClearOutlines();
-		HashSet<Tile> outlineSet = new HashSet<Tile>(tilesToOutline);
-		foreach (Tile t in outlineSet)
+		List<Tile> outTiles = new List<Tile>();
+		foreach (Tile characterTile in FindCharacter(c))
 		{
-			bool north = !outlineSet.Contains(GetTile(t.x, t.y + 1));
-			bool south = !outlineSet.Contains(GetTile(t.x, t.y - 1));
-			bool west = !outlineSet.Contains(GetTile(t.x - 1, t.y));
-			bool east = !outlineSet.Contains(GetTile(t.x + 1, t.y));
-			t.SetOutline(north, south, west, east);
-			outlinedTiles.Add(t);
+			foreach (Tile t in GetAllTilesInRange(characterTile, range))
+			{
+				if (!outTiles.Contains(t))
+				{
+					outTiles.Add(t);
+				}
+			}
 		}
-	}
-
-	public void ClearOutlines()
-	{
-		foreach (Tile t in outlinedTiles)
-		{
-			t.SetOutline(false, false, false, false);
-		}
-		outlinedTiles.Clear();
+		return outTiles;
 	}
 
 	public void HideAllTiles()
@@ -672,7 +771,7 @@ public class TileGrid : SceneSingleton<TileGrid>
 			{
 				continue;
 			}
-			if (c.gameObject.GetComponent<Downed>() != null)
+			if (c.gameObject.GetComponent<Recovering>() != null)
 			{
 				continue;
 			}
@@ -692,14 +791,14 @@ public class TileGrid : SceneSingleton<TileGrid>
 		return false;
 	}
 
-	public bool IsTargetIsolated(Character target, Character user)
+	public bool IsTargetIsolated(Character target)
 	{
 		List<Tile> adjacentTiles = GetAllAdjacentTilesToCharacter(target);
 		foreach (Tile tile in adjacentTiles)
 		{
 			if (tile.character != null &&
 				tile.character != target &&
-				tile.character != user)
+				tile.character.hero == true)
 			{
 				return false;
 			}
@@ -789,5 +888,19 @@ public class TileGrid : SceneSingleton<TileGrid>
 		}
 
 		return collisions;
+	}
+
+	public List<Character> GetAllAdjacentCharcters(Character c)
+	{
+		List<Tile> tiles = GetAllAdjacentTilesToCharacter(c);
+		List<Character> characters = new List<Character>();
+		foreach (Tile tile in tiles)
+		{
+			if (tile.character != null && !characters.Contains(tile.character))
+			{
+				characters.Add(tile.character);
+			}
+		}
+		return characters;
 	}
 }

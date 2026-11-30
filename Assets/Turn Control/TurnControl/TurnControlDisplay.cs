@@ -7,34 +7,43 @@ public class TurnControlDisplay : SceneSingleton<TurnControlDisplay>
 	public Transform content;
 	public GameObject prefab;
 
-	List<GameObject> createdObjects = new List<GameObject>();
+	List<System.Tuple<Character, GameObject>> createdObjects = new List<System.Tuple<Character, GameObject>>();
 
 	public void Set(List<TurnControlEntry> turnControlEntries)
 	{
-		foreach (GameObject obj in createdObjects)
+		foreach (System.Tuple<Character, GameObject> obj in createdObjects)
 		{
-			Destroy(obj);
+			Destroy(obj.Item2);
 		}
 		createdObjects.Clear();
 
-		foreach (var turnControlEntry in turnControlEntries)
+		for (int i = 0; i < turnControlEntries.Count; i++)
 		{
-			Add(turnControlEntry);
+			Add(turnControlEntries[i], i == 0, i == turnControlEntries.Count - 1);
 		}
 	}
 
-	public void Add(TurnControlEntry entry)
+	public void Add(TurnControlEntry entry, bool first, bool last)
 	{
 		GameObject displayElement = Instantiate(prefab);
 		TurnControlDisplayElement element = displayElement.GetComponent<TurnControlDisplayElement>();
-		string displayName = entry.character.displayName.Substring(0, 3);
-		if (!entry.character.hero && entry.character.displayNumber > 0)
-		{
-			displayName += entry.character.displayNumber.ToString();
-		}
-		element.Set(displayName, entry.value);
-		
+		element.Set(entry.character, TurnControl.Instance.GetDisplayValue(entry.value), first, last, true);
+
 		displayElement.transform.SetParent(content);
-		createdObjects.Add(displayElement);
+		displayElement.transform.localScale = Vector3.one;
+		createdObjects.Add(new System.Tuple<Character, GameObject>(entry.character, displayElement));
+	}
+
+	public void ChangeHighlightState(Character c, bool state)
+	{
+		foreach (System.Tuple<Character, GameObject> tuple in createdObjects)
+		{
+			if (tuple.Item1 == c)
+			{
+				tuple.Item2.GetComponent<TurnControlDisplayElement>().highlight.SetActive(state);
+			}
+		}
 	}
 }
+//2560 * x = 1920
+//x = 1920 / 2560

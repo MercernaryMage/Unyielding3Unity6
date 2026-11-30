@@ -4,7 +4,7 @@ public class Lethargy : StatusEffect
 {
     int lastMovement;
 
-    public override void CharacterStartTurn(CharacterStartTurnMessage characterStartTurnMessage)
+	public override void CharacterStartTurn(CharacterStartTurnMessage characterStartTurnMessage)
     {
         if (characterStartTurnMessage.character != character)
         {
@@ -32,6 +32,15 @@ public class Lethargy : StatusEffect
         CombatLogControl.Instance.AddEntry($"Lethargy deals {results.damageDealt} to {character.displayName}");
     }
 
+    public override void OnPreviewMovementDamage(PreviewMovementDamageMessage previewMovementDamageMessage)
+    {
+        if (previewMovementDamageMessage.movingCharacter != character)
+        {
+            return;
+        }
+        previewMovementDamageMessage.damage += previewMovementDamageMessage.tilesMoved;
+    }
+
     public override void CharacterEndTurn(CharacterEndTurnMessage characterEndTurnMessage)
     {
         if (characterEndTurnMessage.character != character)
@@ -41,13 +50,9 @@ public class Lethargy : StatusEffect
         Destroy(this);
     }
 
-    public override string GetDisplayName()
+    public override string GetStatusEffectKey()
     {
         return "Lethargy";
     }
 
-    public override string GetEffectText()
-    {
-        return "Take 1 damage per tile moved. Removed at end of turn.";
-    }
 }

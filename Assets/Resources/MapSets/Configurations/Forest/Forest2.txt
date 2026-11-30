@@ -24,27 +24,35 @@
   "enemies": [
     {
       "location": {
-        "x": 5,
-        "y": 3,
-        "direction": 3
-      },
-      "name": "Bandit"
-    },
-    {
-      "location": {
-        "x": 5,
-        "y": 6,
-        "direction": 3
-      },
-      "name": "Bandit"
-    },
-    {
-      "location": {
         "x": 6,
         "y": 4,
         "direction": 3
       },
-      "name": "Guard"
+      "name": "Knight"
+    },
+    {
+      "location": {
+        "x": 5,
+        "y": 2,
+        "direction": 3
+      },
+      "name": "Bandit"
+    },
+    {
+      "location": {
+        "x": 4,
+        "y": 7,
+        "direction": 3
+      },
+      "name": "Bandit"
+    },
+    {
+      "location": {
+        "x": 5,
+        "y": 5,
+        "direction": 3
+      },
+      "name": "Bandit"
     }
   ],
   "mapMessageTitle": "",

@@ -4,12 +4,43 @@ using UnityEngine;
 
 public class CharacterToken : MonoBehaviour
 {
-    public Character owningCharacter;
+	public Character owningCharacter;
 	MeshRenderer[] meshRenderers;
+	public Vector3 UIPoint;
+	Transform uiPoint;
+	public GameObject healthBar;
+	public float referenceOrthographicSize = 10f;
 
 	private void Start()
 	{
 		meshRenderers = GetComponentsInChildren<MeshRenderer>();
+		uiPoint = transform.Find("UIPoint");
+		UIPoint = uiPoint.position;
+	}
+
+	private void Update()
+	{
+		UpdateHealthBarTransform();
+	}
+
+	void UpdateHealthBarTransform()
+	{
+		if (healthBar == null || uiPoint == null)
+		{
+			return;
+		}
+		Camera camera = Camera.main;
+		healthBar.transform.position = camera.WorldToScreenPoint(uiPoint.position);
+		float scale = referenceOrthographicSize / camera.orthographicSize;
+		healthBar.transform.localScale = new Vector3(scale, scale, 1f);
+	}
+
+	private void OnDestroy()
+	{
+		if (healthBar != null)
+		{
+			Destroy(healthBar);
+		}
 	}
 
 	public void Shade()
@@ -33,6 +64,24 @@ public class CharacterToken : MonoBehaviour
 			renderer.SetPropertyBlock(block);
 		}
 	}
+
+	public Vector3 GetHealthBarPosition()
+	{
+		if (healthBar == null)
+		{
+			return transform.position;
+		}
+
+		HealthBarController healthBarController = healthBar.GetComponent<HealthBarController>();
+		if (healthBarController == null)
+		{
+			return transform.position;
+		}
+
+		UpdateHealthBarTransform();
+		return healthBarController.GetWorldPosition();
+	}
+
 	public Vector3 GetBonePosition(string str)
 	{
 		Transform t = transform.Find(str);

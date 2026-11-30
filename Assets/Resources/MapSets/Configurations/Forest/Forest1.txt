@@ -24,27 +24,11 @@
   "enemies": [
     {
       "location": {
-        "x": 9,
-        "y": 5,
+        "x": 2,
+        "y": 10,
         "direction": 3
       },
-      "name": "Knight"
-    },
-    {
-      "location": {
-        "x": 6,
-        "y": 8,
-        "direction": 3
-      },
-      "name": "Mercenary"
-    },
-    {
-      "location": {
-        "x": 5,
-        "y": 8,
-        "direction": 3
-      },
-      "name": "Deer"
+      "name": "Bandit"
     },
     {
       "location": {
@@ -52,25 +36,26 @@
         "y": 9,
         "direction": 3
       },
-      "name": "Witch"
+      "name": "Bandit"
     },
     {
       "location": {
-        "x": 7,
-        "y": 10,
+        "x": 9,
+        "y": 6,
         "direction": 3
       },
-      "name": "Arbalist"
+      "name": "Bandit"
     },
     {
       "location": {
-        "x": 5,
-        "y": 10,
+        "x": 10,
+        "y": 1,
         "direction": 3
       },
-      "name": "Archer"
-    }
+      "name": "Bandit"
+    },
   ],
   "mapMessageTitle": "",
-  "mapMessageBody": ""
+  "mapMessageBody": "",
+  "preFightFunc": "ShowLOSTutorial"
 }

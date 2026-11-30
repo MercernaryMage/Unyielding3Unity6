@@ -25,12 +25,13 @@
     {
       "location": {
         "x": 5,
-        "y": 1,
+        "y": 3,
         "direction": 3
       },
       "name": "Dragon"
     }
   ],
   "mapMessageTitle": "",
-  "mapMessageBody": ""
+  "mapMessageBody": "",
+  "preFightFunc": "RigDragon"
 }

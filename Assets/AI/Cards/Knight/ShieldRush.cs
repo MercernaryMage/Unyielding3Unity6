@@ -10,30 +10,147 @@ public class ShieldRush : Card
 
     public override void Execute()
     {
-        route = FindRouteAdjacentToBoth();
+        int maxRange = owningCharacter.characterDefinition.movement + 1;
 
-        if (route == null)
+        Tuple<List<Tile>, Tile> bothRoute = FindRouteAdjacentToBoth();
+        Dictionary<Character, Tuple<List<Tile>, Tile>> enemyRoutes = null;
+
+        route = null;
+        if (bothRoute != null && bothRoute.Item1.Count <= maxRange)
         {
-            Dictionary<Character, Tuple<List<Tile>, Tile>> allyRoutes = RouteToAllClosestCharacters(false);
-            route = Util.FindSmallestRoute(allyRoutes, null);
+            route = bothRoute;
         }
 
         if (route == null)
         {
-            Dictionary<Character, Tuple<List<Tile>, Tile>> enemyRoutes = RouteToAllClosestCharacters(true);
+            route = FindAllyAdjacentRouteClosestToEnemy(maxRange);
+        }
+
+        if (route == null)
+        {
+            enemyRoutes = RouteToAllClosestCharacters(true);
+            Dictionary<Character, Tuple<List<Tile>, Tile>> reachableEnemyRoutes = new Dictionary<Character, Tuple<List<Tile>, Tile>>(enemyRoutes);
+            Util.RemoveOutOfRangeRoutes(reachableEnemyRoutes, maxRange);
+            route = Util.FindSmallestRoute(reachableEnemyRoutes, null);
+        }
+
+        if (route == null)
+        {
+            route = bothRoute;
+        }
+
+        if (route == null)
+        {
+            route = FindAllyAdjacentRouteClosestToEnemy(int.MaxValue);
+        }
+
+        if (route == null)
+        {
             route = Util.FindSmallestRoute(enemyRoutes, null);
         }
 
-        if (route == null)
+        if (route == null || !Util.ShortenPathToMaxRange(route, maxRange))
         {
             Finish();
             return;
         }
 
-        Util.ShortenPathToMaxRange(route, owningCharacter.characterDefinition.movement + 1);
 
         litRouteTiles = Util.ExpandPathTiles(route.Item1, owningCharacter);
         AnimationController.Instance.ShowTiles(litRouteTiles, Tile.OverlayType.PossibleMovement, ReturnFromShowingTiles, ReturnFromRoute);
+    }
+
+    Tuple<List<Tile>, Tile> FindAllyAdjacentRouteClosestToEnemy(int maxRange)
+    {
+        Tuple<List<Tile>, Tile> bestRoute = null;
+        int bestEnemyDistance = int.MaxValue;
+        int tileSize = owningCharacter.characterDefinition.size * owningCharacter.characterDefinition.size;
+
+        foreach (Character ally in BattleController.Instance.enemies)
+        {
+            if (ally == owningCharacter)
+            {
+                continue;
+            }
+            if (!ally.alive)
+            {
+                continue;
+            }
+            if (ally.gameObject.GetComponent<Recovering>() != null)
+            {
+                continue;
+            }
+
+            List<Tile> adjacentToAlly = TileGrid.Instance.GetAllAdjacentTilesToCharacter(ally);
+
+            for (int i = 0; i < tileSize; ++i)
+            {
+                foreach (Tile t in adjacentToAlly)
+                {
+                    Tile trueTile = TileGrid.Instance.GetTrueTileFromOffset(t, i, owningCharacter.characterDefinition.size);
+                    if (trueTile == null)
+                    {
+                        continue;
+                    }
+                    if (!TileGrid.Instance.WouldCharacterFitAtTile(owningCharacter, trueTile))
+                    {
+                        continue;
+                    }
+
+                    int enemyDistance = GetClosestEnemyDistanceToTile(trueTile);
+                    if (bestRoute != null && enemyDistance > bestEnemyDistance)
+                    {
+                        continue;
+                    }
+
+                    MovementController.PathfindingRules rules = new MovementController.PathfindingRules();
+                    rules.allowedToPathThroughAllies = true;
+
+                    List<Tile> path = MovementController.Instance.FindRoute(owningCharacter, trueTile, 0, rules);
+                    if (path == null)
+                    {
+                        continue;
+                    }
+                    if (path.Count > maxRange)
+                    {
+                        continue;
+                    }
+
+                    if (bestRoute == null || enemyDistance < bestEnemyDistance || path.Count < bestRoute.Item1.Count)
+                    {
+                        bestRoute = new Tuple<List<Tile>, Tile>(path, trueTile);
+                        bestEnemyDistance = enemyDistance;
+                    }
+                }
+            }
+        }
+
+        return bestRoute;
+    }
+
+    int GetClosestEnemyDistanceToTile(Tile tile)
+    {
+        int closestDistance = int.MaxValue;
+
+        foreach (Character hero in BattleController.Instance.heroes)
+        {
+            if (!hero.alive)
+            {
+                continue;
+            }
+            if (hero.gameObject.GetComponent<Recovering>() != null)
+            {
+                continue;
+            }
+
+            int distance = TileGrid.Instance.GetDistanceBetweenCharacterAndTile(hero, tile);
+            if (distance < closestDistance)
+            {
+                closestDistance = distance;
+            }
+        }
+
+        return closestDistance;
     }
 
     public void ReturnFromShowingTiles()
@@ -77,16 +194,16 @@ public class ShieldRush : Card
         });
     }
 
-    public static List<CardInstruction> GetCardInstructions(CardScriptableObject scriptableObject)
+    public static List<CardInstruction> GetCardInstructions(CardScriptableObject scriptableObject, Character character )
     {
         DisplayGrid.Instance.Clear(11, 8);
         List<CardInstruction> instructions = new List<CardInstruction>();
-        instructions.Add(new CardInstruction("Move adjacent to both an ally and an enemy"));
-        instructions.Add(new CardInstruction("or adjacent to closest ally if not possible"));
-		instructions.Add(new CardInstruction("or adjacent to closest enemy if not possible"));
-		instructions.Add(new CardInstruction("If adjacent to enemy after moving,"));
-        instructions.Add(new CardInstruction("attack for 1d6 damage"));
-        DisplayGrid.Instance.Show();
+		instructions.Add(new CardInstruction("<align=left>Move:"));
+		instructions.Add(new CardInstruction("<align=left><indent=1em>-Move adjacent to both an ally and an enemy"));
+		instructions.Add(new CardInstruction("<align=left><indent=1em>-Adjacent to an ally, nearest an enemy"));
+		instructions.Add(new CardInstruction("<align=left><indent=1em>-Adjacent to closest enemy"));
+		instructions.Add(new CardInstruction("<align=left>If adjacent to enemy after moving, attack for 1d6 damage"));
+        //DisplayGrid.Instance.Show();
 
         return instructions;
     }

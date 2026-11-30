@@ -12,6 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 7be72ee52c7e0e54096110aa45c6f02c, type: 3}
   m_Name: Dane
   m_EditorClassIdentifier: 
+  enemy: 0
   displayName: Dane
   model: {fileID: 6054517980136450167, guid: 4d4bce6813381e647a12a18d985ee469, type: 3}
   size: 1
@@ -21,7 +22,7 @@ MonoBehaviour:
   maxHP: 7
   maxEnergy: 10
   maxThreshold: 10
-  evasion: 0
+  evasion: 8
   weight: 3
   isMinion: 0
   allowAoO: 1
@@ -39,10 +40,12 @@ MonoBehaviour:
   reactions: []
   bigPortrait: {fileID: 21300000, guid: ebed04e3c6e292947bb5f527fcbc3eb9, type: 3}
   battlePortrait: {fileID: 21300000, guid: e02a415dec116c448a0f66d4ce1d01ab, type: 3}
+  characterSmallHead: {fileID: 21300000, guid: 384882f313540df4d8f8b3fb13264162, type: 3}
   traits:
-  - {fileID: 11400000, guid: 5e162aff9c8b38a489c726d02995a7eb, type: 2}
+  - {fileID: 11400000, guid: c45dc67fa4f3fb34ca2ee42f163e72b2, type: 2}
   subclasses:
   - subclassName: Ally
-    lie1: Locked/Heal 3 allies
-    lie2: Locked/Use a support weapon for 10 hits
-    lie3: Locked/Use Courage on 3 allies in a row
+    lie1: <sprite=0> Give the Tremble ability
+    lie2: <sprite=0> Give the Purge ability
+    lie3: <sprite=0> Ending your turn adjacent to an ally without attacking gives
+      your ally 1 energy

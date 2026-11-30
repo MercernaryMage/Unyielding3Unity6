@@ -19,7 +19,7 @@ public class LungeN : ReactionBase
 		if (checkResult == false)
 		{
 			runningPounce = new Pounce();
-			runningPounce.Execute(owningCharacter, attackingCharacter, ReturnFromPounce);
+			runningPounce.Execute("Lunge", owningCharacter, attackingCharacter, ReturnFromPounce);
 			return;
 		}
 		BattleController.ReturnControlToPlayer();
@@ -33,13 +33,13 @@ public class LungeN : ReactionBase
 
 	}
 
-	public static List<CardInstruction> GetCardInstructions(CardScriptableObject scriptableObject)
+	public static List<CardInstruction> GetCardInstructions(CardScriptableObject scriptableObject, Character character )
 	{
 		DisplayGrid.Instance.Clear(12, 8);
 		List<CardInstruction> instructions = new List<CardInstruction>();
 		instructions.Add(new CardInstruction("Face attacker"));
 		instructions.Add(new CardInstruction($"Perform a cunning check diff:{scriptableObject.GetTagIntValue("Difficulty")}"));
-		instructions.Add(new CardInstruction("On failure pounce foward for 1d6 damage"));
+		instructions.Add(new CardInstruction("On failure <u>Pounce</u>"));
 		return instructions;
 	}
 }

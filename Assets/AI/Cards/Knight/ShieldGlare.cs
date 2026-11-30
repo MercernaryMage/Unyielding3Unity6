@@ -30,7 +30,7 @@ public class ShieldGlare : Card
 			{
 				if (t.character && t.character.hero)
 				{
-					ActionController.Instance.AttackCharacter(t.character, owningCharacter, new ActionController.AttackProfile(1, 6, 0));
+					ActionController.Instance.AttackCharacter(t.character, owningCharacter, new ActionController.AttackProfile(1, 6, 0, true));
 					t.character.AddStatusEffect(typeof(Inaccuracy), null);
 				}
 				t.HideOverlay(Tile.OverlayType.PossibleAttck);
@@ -40,7 +40,12 @@ public class ShieldGlare : Card
 		});
 	}
 
-	public static List<CardInstruction> GetCardInstructions(CardScriptableObject scriptableObject)
+	public override bool FailSilently()
+	{
+		return TemplateLibrary.Instance.ConeTargeting(owningCharacter, GetIntValue("range")) == null;
+	}
+
+	public static List<CardInstruction> GetCardInstructions(CardScriptableObject scriptableObject, Character character )
 	{
 		DisplayGrid.Instance.Clear(11, 8);
 		List<CardInstruction> instructions = new List<CardInstruction>();

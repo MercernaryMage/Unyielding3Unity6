@@ -2,7 +2,7 @@ using UnityEngine;
 
 public class Exhausted : StatusEffect
 {
-	public override string GetDisplayName()
+	public override string GetStatusEffectKey()
 	{
 		return "Exhausted";
 	}
@@ -15,8 +15,8 @@ public class Exhausted : StatusEffect
 		}
 	}
 
-	public override string GetEffectText()
+	public override string GetIconName()
 	{
-		return "This character gains half action points and half movement points at the start of their turn.";
+		return "status_symbol_exhausted";
 	}
 }

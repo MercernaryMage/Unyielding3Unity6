@@ -13,7 +13,7 @@ public class Ready : StatusEffect
 		{
 			return;
 		}
-		if (message.movingCharacter.gameObject.GetComponent<Downed>() != null)
+		if (message.movingCharacter.gameObject.GetComponent<Recovering>() != null)
 		{
 			return;
 		}
@@ -34,21 +34,17 @@ public class Ready : StatusEffect
 		Destroy(this);
 	}
 
-	public override string GetDisplayName()
+	public override string GetStatusEffectKey()
 	{
 		return "Ready";
 	}
 
-	public override string GetEffectText()
-	{
-		return "When an enemy finishes moving adjacent to this character, make an attack of opportunity.";
-	}
 
 	public static List<CardInstruction> GetCardInstructions()
 	{
 		DisplayGrid.Instance.Clear(11, 8);
 		List<CardInstruction> instructions = new List<CardInstruction>();
-		instructions.Add(new CardInstruction($"When an enemy finishes moving adjacent to this character, make an attack of opportunity."));
+		instructions.Add(new CardInstruction(ExplanationItemRepository.Instance.GetExplanation("Ready").explanationContent));
 		instructions.Add(new CardInstruction($"Play this characters next card"));
 
 		return instructions;

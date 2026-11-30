@@ -2,24 +2,35 @@ using UnityEngine;
 
 public class LockedOn : StatusEffect
 {
-    public Character causingCharacter;
+	public Character causingCharacter;
 	bool useable = true;
 
 	public override void CharacterStartTurn(CharacterStartTurnMessage message)
 	{
-		if (!causingCharacter.alive)
+		
+		if (!causingCharacter.alive || !character.alive)
 		{
 			Destroy(this);
 			return;
 		}
+		DoLOSCheck();
+		
 		useable = true;
+	}
+
+	void DoLOSCheck()
+	{
+		if (!TileGrid.Instance.DoesCharacterHaveLOSToCharacter(character, causingCharacter))
+		{
+			Destroy(this);
+		}
 	}
 
 	public override void OnCharacterFinishedMoving(CharacterFinishedMovingMessage message)
     {
 		if (message.movingCharacter == character)
 		{
-			
+			DoLOSCheck();
 			if (TileGrid.Instance.DoesCharacterHaveLOSToCharacter(character, causingCharacter))
 			{
 				if (!useable)
@@ -28,11 +39,7 @@ public class LockedOn : StatusEffect
 				}
 				useable = false;
 				ActionController.Instance.AttackCharacter(character, causingCharacter,
-			new ActionController.AttackProfile(1, 6, 0));
-			}
-			else
-			{
-				Destroy(this);
+			new ActionController.AttackProfile(1, 6, 0, true));
 			}
 		}
 	}
@@ -61,7 +68,7 @@ public class LockedOn : StatusEffect
 			{
 				if (character.alive && causingCharacter.alive)
 				{
-					AICardDisplay.Instance.ShowFakeCard(GetDisplayName(), GetEffectText());
+					AICardDisplay.Instance.ShowFakeCard(GetExplanationName(), GetExplanationContent());
 					ActionController.Instance.AttackCharacter(character, causingCharacter, new ActionController.AttackProfile(1, 6, 0));
 				}
 
@@ -71,13 +78,38 @@ public class LockedOn : StatusEffect
 		);
 	}
 
-	public override string GetDisplayName()
+	public override void OnPreviewMovementProvoke(PreviewMovementProvokeMessage message)
+	{
+		if (message.movingCharacter != character)
+		{
+			return;
+		}
+		if (WillTriggerOnMove())
+		{
+			message.provoked = true;
+		}
+	}
+
+	bool WillTriggerOnMove()
+	{
+		return useable && causingCharacter != null && causingCharacter.alive
+			&& TileGrid.Instance.DoesCharacterHaveLOSToCharacter(character, causingCharacter);
+	}
+
+	public override void OnWarningForAction(GetWarningForActionMessage getWarningForActionMessage)
+	{
+		if (character == getWarningForActionMessage.character)
+		{
+			if (getWarningForActionMessage.actionPattern.attack)
+			{
+				getWarningForActionMessage.warnings.Add("Locked On will trigger");
+			}
+		}
+	}
+
+	public override string GetStatusEffectKey()
     {
         return "Locked On";
     }
 
-    public override string GetEffectText()
-    {
-        return "Once per turn, when this character finishes moving or attacking, the causing character will attack them.";
-    }
 }

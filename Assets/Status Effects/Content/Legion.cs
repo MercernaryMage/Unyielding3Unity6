@@ -18,27 +18,23 @@ public class Legion : StatusEffect
             if (TileGrid.Instance.CharactersAreAdjacent(character, ally))
             {
                 characterAttackingMessage.accuracy += 1;
-				characterAttackingMessage.AddToAccuracyString($"+1 ({GetDisplayName()})");
+				characterAttackingMessage.AddToAccuracyString($"+1 ({GetExplanationName()})");
 				return;
             }
         }
     }
 
-    public override string GetDisplayName()
+    public override string GetStatusEffectKey()
     {
         return "Legion";
     }
 
-    public override string GetEffectText()
-    {
-        return "Attacks gain +1 accuracy while adjacent to an ally.";
-    }
 
 	public static List<CardInstruction> GetCardInstructions()
 	{
 		DisplayGrid.Instance.Clear(11, 8);
 		List<CardInstruction> instructions = new List<CardInstruction>();
-		instructions.Add(new CardInstruction($"Attacks gain +1 accuracy while adjacent to an ally."));
+		instructions.Add(new CardInstruction(ExplanationItemRepository.Instance.GetExplanation("Legion").explanationContent));
 		instructions.Add(new CardInstruction($"Play this characters next card"));
 
 		return instructions;

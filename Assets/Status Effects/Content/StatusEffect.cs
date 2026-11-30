@@ -13,8 +13,6 @@ public abstract class StatusEffect : MonoBehaviour, IMessageReceiver
 {
 	public Character character;
 
-	bool exiting = false;
-
 	void Awake()
 	{
 		character = GetComponent<Character>();
@@ -22,24 +20,18 @@ public abstract class StatusEffect : MonoBehaviour, IMessageReceiver
 
 	virtual public void Start()
 	{
-#if UNITY_EDITOR
-		EditorApplication.playModeStateChanged += OnEditorChangeState;
-#endif
-
 		MessagePump.Instance.AddListener(this);
 
-		FloatingCombatNumberController.Instance.QueueFloatingCombatNumber(character, GetDisplayName());
-	}
-
-#if UNITY_EDITOR
-	public void OnEditorChangeState(PlayModeStateChange state)
-	{
-		if (state == PlayModeStateChange.ExitingPlayMode)
+		if (ShowStatusEffectAppliedMessage())
 		{
-			exiting = true;
+			FloatingCombatNumberController.Instance.QueueFloatingCombatNumber(character, GetExplanationName());
 		}
+		if (this.StatusEffectIsVisibleInHealthBar())
+		{
+			character.healthBarController.AddEffectIcon(this);
+		}
+
 	}
-#endif
 
 	public virtual void EffectBeingRemoved()
 	{
@@ -48,7 +40,11 @@ public abstract class StatusEffect : MonoBehaviour, IMessageReceiver
 
 	public void OnDestroy()
 	{
-		if (exiting)
+		if (!gameObject.scene.isLoaded)
+		{
+			return;
+		}
+		if (!ShowStatusEffectFloatingCombatMessage())
 		{
 			return;
 		}
@@ -56,11 +52,23 @@ public abstract class StatusEffect : MonoBehaviour, IMessageReceiver
 		if (MessagePump.Instance)
 		{
 			EffectBeingRemoved();
-			FloatingCombatNumberController.Instance.QueueFloatingCombatNumber(character, $"-{GetDisplayName()}");
+			if (character.alive)
+			{
+				FloatingCombatNumberController.Instance.QueueFloatingCombatNumber(character, $"-{GetExplanationName()}");
+				if (this.StatusEffectIsVisibleInHealthBar())
+				{
+					character.healthBarController.RemoveEffectIcon(this);
+				}
+			}
 			MessagePump.Instance.RemoveListener(this);
 			this.enabled = false;
 
-			FancyHeroDisplay display = HeroDisplayRouter.Instance.mainDisplay;
+			StatusEffectRemovedMessage statusEffectRemovedMessage = new StatusEffectRemovedMessage();
+			statusEffectRemovedMessage.character = character;
+			statusEffectRemovedMessage.effect = this;
+			MessagePump.Instance.SendMessage(statusEffectRemovedMessage);
+
+			FancyHeroDisplay display = UIController.Instance.heroDisplay;
 			if (display.showing && display.lastCharacter == character)
 			{
 				display.statusEffectDisplayGroup.Set(character);
@@ -71,6 +79,7 @@ public abstract class StatusEffect : MonoBehaviour, IMessageReceiver
 	virtual public void CharacterEndTurn(CharacterEndTurnMessage characterEndTurnMessage) { }
 	virtual public void OnCharacterAttacking(CharacterAttackingMessage characterAttackingMessage) { }
 	virtual public void OnCharacterMiss(CharacterMissMessage characterMissMessage) { }
+	virtual public void OnCharacterHit(CharacterHitMessage characterHitMessage) { }
 
 	virtual public void OnCharacterFinishedMoving(CharacterFinishedMovingMessage characterFinishedMovingMessage) { }
 	virtual public void OnHeroDowned(HeroDownedMessage heroDownedMessage) { }
@@ -81,6 +90,12 @@ public abstract class StatusEffect : MonoBehaviour, IMessageReceiver
 	virtual public void OnAttackComplete(AttackCompleteMessage attackCompleteMessage) { }
 	virtual public void OnPreDamageDealt(PreDamageDealtMessage preDamageDealtMessage) { }
 	virtual public void OnCharacterTakeBurnDamage(CharacterTakingBurnDamageMessage characterTakingBurnDamageMessage) { }
+	virtual public void OnCharacterKnockbackFinish(CharacterKnockbackFinishMessage message) { }
+	virtual public void OnWarningForAction(GetWarningForActionMessage GetWarningForActionMessage) { }
+	virtual public void OnPreviewMovementDamage(PreviewMovementDamageMessage previewMovementDamageMessage) { }
+	virtual public void OnPreviewMovementProvoke(PreviewMovementProvokeMessage previewMovementProvokeMessage) { }
+	virtual public void OnCharacterDied(CharacterDiedMessage characterDiedMessage) { }
+
 
 	public void ReceiveMessage(Message message)
 	{
@@ -103,6 +118,10 @@ public abstract class StatusEffect : MonoBehaviour, IMessageReceiver
 		else if (message.messageType == MessageType.CharacterMiss)
 		{
 			OnCharacterMiss((CharacterMissMessage)message);
+		}
+		else if (message.messageType == MessageType.CharacterHit)
+		{
+			OnCharacterHit((CharacterHitMessage)message);
 		}
 		else if (message.messageType == MessageType.DamageDealt)
 		{
@@ -136,6 +155,26 @@ public abstract class StatusEffect : MonoBehaviour, IMessageReceiver
 		{
 			OnCharacterTakeBurnDamage((CharacterTakingBurnDamageMessage)message); ;
 		}
+		else if (message.messageType == MessageType.CharacterKnockbackFinished)
+		{
+			OnCharacterKnockbackFinish((CharacterKnockbackFinishMessage)message);
+		}
+		else if (message.messageType == MessageType.GetWarningForAction)
+		{
+			OnWarningForAction((GetWarningForActionMessage)message);
+		}
+		else if (message.messageType == MessageType.PreviewMovementDamage)
+		{
+			OnPreviewMovementDamage((PreviewMovementDamageMessage)message);
+		}
+		else if (message.messageType == MessageType.PreviewMovementProvoke)
+		{
+			OnPreviewMovementProvoke((PreviewMovementProvokeMessage)message);
+		}
+		else if (message.messageType == MessageType.CharacterDied)
+		{
+			OnCharacterDied((CharacterDiedMessage)message);
+		}
 	}
 
 	public virtual string GetIconName()
@@ -143,8 +182,25 @@ public abstract class StatusEffect : MonoBehaviour, IMessageReceiver
 		return "";
 	}
 
-	public abstract string GetDisplayName();
-	public abstract string GetEffectText();
+	public virtual string GetStatusEffectKey()
+	{
+		return "";
+	}
+
+	public virtual bool IconShouldPulse()
+	{
+		return false;
+	}
+
+	public string GetExplanationName()
+	{
+		return ExplanationItemRepository.Instance.GetExplanation(GetStatusEffectKey()).explanationName;
+	}
+
+	public string GetExplanationContent()
+	{
+		return ExplanationItemRepository.Instance.GetExplanation(GetStatusEffectKey()).explanationContent;
+	}
 
 	public class StatusEffectInitData
 	{
@@ -154,5 +210,20 @@ public abstract class StatusEffect : MonoBehaviour, IMessageReceiver
 	public virtual void DoStack(StatusEffectInitData data)
 	{
 
+	}
+
+	public virtual bool ShowStatusEffectFloatingCombatMessage()
+	{
+		return true;
+	}
+
+	public virtual bool ShowStatusEffectAppliedMessage()
+	{
+		return ShowStatusEffectFloatingCombatMessage();
+	}
+
+	public virtual bool StatusEffectIsVisibleInHealthBar()
+	{
+		return false;
 	}
 }

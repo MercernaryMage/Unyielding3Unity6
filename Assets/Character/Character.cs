@@ -9,6 +9,8 @@ public class Character : MonoBehaviour
 	public string displayName;
 	public int displayNumber;
 	public CharacterToken token;
+	public GameObject selectionVisual;
+	public GameObject CharacterTurnIndicator;
 	public CharacterScriptableObject characterDefinition;
 	public StorageCharacter storageCharacter;
 	public int movementMax;
@@ -36,7 +38,8 @@ public class Character : MonoBehaviour
 	public List<Card> cards = new List<Card>();
 	public List<Card> cardDiscard = new List<Card>();
 	public List<Reaction> reactions = new List<Reaction>();
-	public List<Reaction> reactionDiscard = new List<Reaction>();
+
+	public HealthBarController healthBarController;
 
 	public Direction facing;
 
@@ -57,16 +60,30 @@ public class Character : MonoBehaviour
 		toughness = characterDefinition.toughness;
 		currentEvasion = characterDefinition.evasion;
 
+		selectionVisual = Instantiate(UIController.Instance.characterSelectorVisualPrefab);
+		selectionVisual.transform.SetParent(token.transform);
+		selectionVisual.transform.localScale = Vector3.one * 2;
+		selectionVisual.transform.localPosition = new Vector3(0, 1, 0);
+		selectionVisual.SetActive(false);
+
+		CharacterTurnIndicator = Instantiate(UIController.Instance.characterTurnIndicatorPrefab);
+		CharacterTurnIndicator.transform.SetParent(token.transform);
+		CharacterTurnIndicator.transform.localScale = Vector3.one * 2;
+		CharacterTurnIndicator.transform.localPosition = new Vector3(0, .75f, 0);
+		CharacterTurnIndicator.SetActive(false);
+
 		GameObject healthBar = Instantiate(CharacterRepository.Instance.data.healthBarPrefab);
-		healthBar.transform.SetParent(tokenObject.transform);
-		healthBar.GetComponent<CharacterHealthBar>().Set(this);
+		healthBar.transform.SetParent(UIController.Instance.worldUI);
+		token.healthBar = healthBar;
+		healthBarController = healthBar.GetComponent<HealthBarController>();
+		healthBarController.Set(this);
 		if (characterDefinition.size == 1)
 		{
-			healthBar.transform.localPosition = new Vector3(0, -1.3f, 0);
+			healthBar.transform.GetChild(0).localPosition = new Vector3(0, 49, 0);
 		}
 		else if (characterDefinition.size == 2)
 		{
-			healthBar.transform.localPosition = new Vector3(0, .29f, 0);
+			healthBar.transform.GetChild(0).localPosition = new Vector3(0, 74, 0);
 		}
 
 		foreach (CardScriptableObject cardScriptableObject in characterDefinition.cards)
@@ -109,7 +126,7 @@ public class Character : MonoBehaviour
 		BattleController.Instance.AddCharacter(this);
 	}
 
-	public void ResetActions()
+	public void ResetActions(bool fullReset)
 	{
 		if (storageCharacter != null)
 		{
@@ -119,6 +136,10 @@ public class Character : MonoBehaviour
 			}
 			foreach (Item i in temporaryItems)
 			{
+				if (!fullReset && i.itemDefinition.name == "Surge")
+				{
+					continue;
+				}
 				i.Reset();
 			}
 		}
@@ -136,10 +157,20 @@ public class Character : MonoBehaviour
 		if (component == null)
 		{
 			component = gameObject.AddComponent(statusEffectType);
+			if (data != null)
+			{
+				((StatusEffect)component).DoStack(data);
+			}
+			return component;
 		}
 		StatusEffect effect = (StatusEffect)component;
 		effect.DoStack(data);
 		return component;
+	}
+
+	public Component AddStatusEffectAllowDuplicate(Type statusEffectType)
+	{
+		return gameObject.AddComponent(statusEffectType);
 	}
 
 	public void RefillArmor()
@@ -153,13 +184,12 @@ public class Character : MonoBehaviour
 		armor = maxArmor;
 	}
 
-	public void Downed(int overflow)
+	public void Recovering()
 	{
 		HeroDownedMessage heroDownedMessage = new HeroDownedMessage();
 		heroDownedMessage.downedCharacter = this;
 		MessagePump.Instance.SendMessage(heroDownedMessage);
-		Downed downed = (Downed)AddStatusEffect(typeof(Downed), null);
-		downed.overflow += overflow;
+		AddStatusEffect(typeof(Recovering), null);
 		currentMovement = 0;
 		actionCount = 0;
 	}
@@ -194,8 +224,34 @@ public class Character : MonoBehaviour
 	}
 
 
+	void RemoveStatusEffectsWhileDowned()
+	{
+		StatusEffect[] effects = GetComponents<StatusEffect>();
+		foreach (StatusEffect effect in effects)
+		{
+			if (effect.GetType() == typeof(Recovering))
+			{
+				continue;
+			}
+			MessagePump.Instance.RemoveListener(effect);
+			Destroy(effect);
+		}
+	}
+
 	public void StartTurn()
 	{
+		if (!hero)
+		{
+			CharacterInspector.Instance.Set(this);
+		}
+		else
+		{
+			CharacterTurnIndicator.SetActive(true);
+		}
+		if (IsRecovering())
+		{
+			RemoveStatusEffectsWhileDowned();
+		}
 		AddMovement();
 		actionCount = 4;
 		canUseCumbersome = true;
@@ -203,13 +259,14 @@ public class Character : MonoBehaviour
 		{
 			actionCount = Mathf.Max(1, actionCount / 2);
 		}
-		triggerCount = 1;
+		triggerCount = GetComponent<NoEscapeTrait>() != null ? NoEscapeTrait.triggerCount : 1;
 		RefillArmor();
-		ResetActions();
+		ResetActions(true);
 	}
 
 	public void Die()
 	{
+		Destroy(selectionVisual);
 		alive = false;
 		Trait[] traits = GetComponents<Trait>();
 		foreach (Trait t in traits)
@@ -251,8 +308,20 @@ public class Character : MonoBehaviour
 		token.UnShade();
 	}
 
-	public bool IsDowned()
+	public bool IsRecovering()
 	{
-		return GetComponent<Downed>() != null;
+		return GetComponent<Recovering>() != null;
+	}
+
+	public List<Action> EndTurn()
+	{
+		if (alive)
+		{
+			CharacterTurnIndicator.SetActive(false);
+		}
+		CharacterEndTurnMessage characterEndTurnMessage = new CharacterEndTurnMessage();
+		characterEndTurnMessage.character = this;
+		MessagePump.Instance.SendMessage(characterEndTurnMessage);
+		return characterEndTurnMessage.actions;
 	}
 }

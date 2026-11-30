@@ -19,7 +19,7 @@ public class FightItOut : Card
 
         foreach (Character hero in BattleController.Instance.heroes)
         {
-            if (!hero.alive || hero.GetComponent<Downed>() != null)
+            if (!hero.alive || hero.GetComponent<Recovering>() != null)
             {
                 continue;
             }
@@ -51,7 +51,7 @@ public class FightItOut : Card
             {
                 if (t.character != null && t.character.hero)
                 {
-                    ActionController.Instance.AttackCharacter(t.character, owningCharacter, new ActionController.AttackProfile(1, 3, 0));
+                    ActionController.Instance.AttackCharacter(t.character, owningCharacter, new ActionController.AttackProfile(1, 3, 0, true));
                 }
                 t.HideOverlay(Tile.OverlayType.PossibleAttck);
             }
@@ -71,13 +71,12 @@ public class FightItOut : Card
         Dictionary<Character, Tuple<List<Tile>, Tile>> routes = RouteToAllClosestCharacters(true);
         moveRoute = Util.FindSmallestRoute(routes, null);
 
-        if (moveRoute == null)
+        if (moveRoute == null || !Util.ShortenPathToMaxRange(moveRoute, owningCharacter.characterDefinition.movement + 1))
         {
             Finish();
             return;
         }
 
-        Util.ShortenPathToMaxRange(moveRoute, owningCharacter.characterDefinition.movement + 1);
         litRouteTiles = Util.ExpandPathTiles(moveRoute.Item1, owningCharacter);
         AnimationController.Instance.ShowTiles(litRouteTiles, Tile.OverlayType.PossibleMovement, ReturnFromShowingMoveTiles, ReturnFromMove);
     }
@@ -97,7 +96,7 @@ public class FightItOut : Card
         followUpTarget = null;
         foreach (Tile t in TileGrid.Instance.GetAllAdjacentTilesToCharacter(owningCharacter))
         {
-            if (t.character == null || !t.character.hero || t.character.IsDowned())
+            if (t.character == null || !t.character.hero || t.character.IsRecovering())
             {
                 continue;
             }
@@ -136,7 +135,7 @@ public class FightItOut : Card
         });
     }
 
-    public static List<CardInstruction> GetCardInstructions(CardScriptableObject scriptableObject)
+    public static List<CardInstruction> GetCardInstructions(CardScriptableObject scriptableObject, Character character )
     {
         DisplayGrid.Instance.Clear(11, 8);
         List<CardInstruction> instructions = new List<CardInstruction>();

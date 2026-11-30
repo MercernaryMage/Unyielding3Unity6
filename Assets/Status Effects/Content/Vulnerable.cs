@@ -2,7 +2,7 @@ using UnityEngine;
 
 public class Vulnerable : StatusEffect
 {
-	public override string GetDisplayName()
+	public override string GetStatusEffectKey()
 	{
 		return "Vulnerable";
 	}
@@ -15,8 +15,8 @@ public class Vulnerable : StatusEffect
 		}
 	}
 
-	public override string GetEffectText()
+	public override string GetIconName()
 	{
-		return "This character takes double damage.";
+		return "status_symbol_vulnerable";
 	}
 }

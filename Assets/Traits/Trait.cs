@@ -34,7 +34,15 @@ public class Trait : MonoBehaviour, IMessageReceiver
 
 	virtual public void CombatStart(CombatStartMessage message) { }
 
+	virtual public void StatusEffectRemoved(StatusEffectRemovedMessage message) { }
+
 	virtual public void OnCharacterTakeBurnDamage(CharacterTakingBurnDamageMessage message) { }
+
+	virtual public void OnPreviewMovementProvoke(PreviewMovementProvokeMessage message) { }
+
+	virtual public void OnPreviewAttackWarning(PreviewAttackWarningMessage message) { }
+
+	virtual public void OnCharacterFinishedMoving(CharacterFinishedMovingMessage characterFinishedMovingMessage) { }
 
 	public void ReceiveMessage(Message message)
 	{
@@ -74,9 +82,25 @@ public class Trait : MonoBehaviour, IMessageReceiver
 		{
 			CombatStart((CombatStartMessage)message);
 		}
+		else if (message.messageType == MessageType.StatusEffectRemoved)
+		{
+			StatusEffectRemoved((StatusEffectRemovedMessage)message);
+		}
 		else if (message.messageType == MessageType.CharacterTakingBurnDamage)
 		{
 			OnCharacterTakeBurnDamage((CharacterTakingBurnDamageMessage)message);
+		}
+		else if (message.messageType == MessageType.PreviewMovementProvoke)
+		{
+			OnPreviewMovementProvoke((PreviewMovementProvokeMessage)message);
+		}
+		else if (message.messageType == MessageType.PreviewAttackWarning)
+		{
+			OnPreviewAttackWarning((PreviewAttackWarningMessage)message);
+		}
+		else if (message.messageType == MessageType.CharacterFinishedMoving)
+		{
+			OnCharacterFinishedMoving((CharacterFinishedMovingMessage)message);
 		}
 	}
 }

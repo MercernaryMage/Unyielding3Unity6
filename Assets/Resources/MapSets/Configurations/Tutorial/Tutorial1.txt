@@ -33,15 +33,7 @@
     {
       "location": {
         "x": 5,
-        "y": 3,
-        "direction": 3
-      },
-      "name": "Tutorial Bandit"
-    },
-    {
-      "location": {
-        "x": 5,
-        "y": 5,
+        "y": 4,
         "direction": 3
       },
       "name": "Tutorial Bandit"

@@ -21,21 +21,17 @@ public class SingeAura : StatusEffect
 		Destroy(this);
 	}
 
-	public override string GetDisplayName()
+	public override string GetStatusEffectKey()
 	{
 		return "Singe Aura";
 	}
 
-	public override string GetEffectText()
-	{
-		return "Enemies within 1 tile automatically fail their burn damage roll.";
-	}
 
 	public static List<CardInstruction> GetCardInstructions()
 	{
 		DisplayGrid.Instance.Clear(11, 8);
 		List<CardInstruction> instructions = new List<CardInstruction>();
-		instructions.Add(new CardInstruction($"Enemies within 1 tile automatically fail their burn damage roll.  Removed when a hero is Downed."));
+		instructions.Add(new CardInstruction(ExplanationItemRepository.Instance.GetExplanation("Singe Aura").explanationContent));
 		instructions.Add(new CardInstruction($"Play this characters next card"));
 
 		return instructions;

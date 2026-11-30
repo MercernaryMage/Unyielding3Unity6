@@ -4,7 +4,9 @@ using UnityEngine;
 
 public class Inaccuracy : StatusEffect
 {
-	public override string GetDisplayName()
+	int stack = 1;
+
+	public override string GetStatusEffectKey()
 	{
 		return "Inaccuracy";
 	}
@@ -13,8 +15,8 @@ public class Inaccuracy : StatusEffect
 	{
 		if (characterAttackingMessage.attacker == character)
 		{
-			characterAttackingMessage.accuracy -= 1;
-			characterAttackingMessage.AddToAccuracyString($"-1 ({GetDisplayName()})");
+			characterAttackingMessage.accuracy -= stack;
+			characterAttackingMessage.AddToAccuracyString($"-{stack} ({GetExplanationName()})");
 		}
 	}
 
@@ -26,8 +28,13 @@ public class Inaccuracy : StatusEffect
 		}
 	}
 
-	public override string GetEffectText()
+	public override void DoStack(StatusEffectInitData data)
 	{
-		return "Subtracts an accuracy.  Removed the first time this character misses.";
+		++stack;
+	}
+
+	public override string GetIconName()
+	{
+		return "status_symbol_accuracy";
 	}
 }

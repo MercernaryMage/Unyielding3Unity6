@@ -3,14 +3,31 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using Newtonsoft.Json;
 using UnityEngine.Windows;
 using System.Text.RegularExpressions;
 using UnityEngine.Profiling;
+using UnityEngine.Rendering;
 
 
 public static class Util
 {
+	public static Color HexToColor(string hex)
+	{
+		hex = hex.TrimStart('#');
+		if (hex.Length != 6)
+		{
+			throw new ArgumentException($"Expected a 6 digit hex string, got \"{hex}\"");
+		}
+
+		byte r = byte.Parse(hex.Substring(0, 2), System.Globalization.NumberStyles.HexNumber);
+		byte g = byte.Parse(hex.Substring(2, 2), System.Globalization.NumberStyles.HexNumber);
+		byte b = byte.Parse(hex.Substring(4, 2), System.Globalization.NumberStyles.HexNumber);
+
+		return new Color32(r, g, b, 255);
+	}
+
 	public static string Pluralize(int value, string str, string aberration = "")
 	{
 		if (value != 1)
@@ -88,12 +105,36 @@ public static class Util
 		return shortest;
 	}
 
-	public static void ShortenPathToMaxRange(Tuple<List<Tile>, Tile> data, int range)
+	public static bool ShortenPathToMaxRange(Tuple<List<Tile>, Tile> data, int range)
 	{
+		if (data.Item1.Count > range * 2)
+		{
+			return false;
+		}
 		while (data.Item1.Count > range)
 		{
 			data.Item1.RemoveAt(data.Item1.Count - 1);
 		}
+		return true;
+	}
+
+	public static int FindStoppableIndex(List<Tile> route, Character character, int range)
+	{
+		int index = Math.Min(route.Count, range) - 1;
+		while (index > 0 && !TileGrid.Instance.WouldCharacterFitAtTile(character, route[index]))
+		{
+			--index;
+		}
+		return index;
+	}
+
+	public static bool CanUseRoute(List<Tile> route, Character character, int range)
+	{
+		if (route.Count == 1)
+		{
+			return true;
+		}
+		return FindStoppableIndex(route, character, range) > 0;
 	}
 
 	public static void RemoveOutOfRangeRoutes(Dictionary<Character, Tuple<List<Tile>, Tile>> data, int range)
@@ -154,7 +195,7 @@ public static class Util
 		foreach (Character hero in BattleController.Instance.heroes)
 		{
 			if (!hero.alive) continue;
-			if (hero.gameObject.GetComponent<Downed>() != null) continue;
+			if (hero.gameObject.GetComponent<Recovering>() != null) continue;
 
 			List<Tile> heroTiles = TileGrid.Instance.FindCharacter(hero);
 			int minDistToHero = int.MaxValue;
@@ -370,6 +411,19 @@ public static class Util
 		return new List<(int x, int y, int z, ActionPattern.DamageType type)>() { (x, y, z, type) };
 	}
 
+	public static bool lastPlayerAttackMissed = false;
+
+	public static int RollAttackDice(Character c)
+	{
+		int value = RollDice(1, 20);
+		if (value <= 4 && lastPlayerAttackMissed && c.hero)
+		{
+			Debug.Log($"Rerolling: {value}");
+			value = RollDice(1, 20);
+		}
+		return value;
+	}
+
 	public static int RollDice(int number, int face)
 	{
 		int result = 0;
@@ -410,7 +464,7 @@ public static class Util
 			{
 				continue;
 			}
-			if (hero.gameObject.GetComponent<Downed>() != null)
+			if (hero.gameObject.GetComponent<Recovering>() != null)
 			{
 				continue;
 			}
@@ -433,6 +487,21 @@ public static class Util
 				tiles.RemoveAt(i);
 			}
 		}
+	}
+
+	public static bool IsPointerOverUI()
+	{
+		if (EventSystem.current == null)
+		{
+			return false;
+		}
+
+		PointerEventData pointerData = new PointerEventData(EventSystem.current);
+		pointerData.position = UnityEngine.Input.mousePosition;
+
+		List<RaycastResult> results = new List<RaycastResult>();
+		EventSystem.current.RaycastAll(pointerData, results);
+		return results.Count > 0;
 	}
 
 	public class JSONSerializer
@@ -529,12 +598,34 @@ public static class Util
 	{
 		List<Tile> outTiles = new List<Tile>();
 
+		if (tiles == null || tiles.Count <= 1)
+		{
+			return outTiles;
+		}
+
 		foreach (Tile t in tiles)
 		{
 			outTiles.AddRange(TileGrid.Instance.WhatTilesWouldCharacterTake(c, t));
 		}
 
 		return outTiles;
+	}
+
+	static public string TranslateKeyword(string s)
+	{
+		if (s.Contains("Guaranteed"))
+		{
+			return "Guaranteed";
+		}
+		if (s.Contains("Wreck"))
+		{
+			return "Wreck";
+		}
+		if (s.Contains("Threat"))
+		{
+			return "Threat";
+		}
+		return s;
 	}
 }
 

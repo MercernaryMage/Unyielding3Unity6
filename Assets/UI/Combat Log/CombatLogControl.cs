@@ -15,6 +15,8 @@ public class CombatLogControl : SceneSingleton<CombatLogControl>
 	public TextMeshProUGUI popoutText;
 	public GameObject popout;
 
+	public Transform UIPoint;
+
 	private void Start()
 	{
 	}
@@ -30,7 +32,7 @@ public class CombatLogControl : SceneSingleton<CombatLogControl>
 		GameObject obj = Instantiate(entryPrefab);
 
 		CombatLogEntry log = obj.GetComponent<CombatLogEntry>();
-		log.Set(s, lines, false, null);
+		log.Set(s, lines, false, null, null);
 
 		obj.transform.SetParent(targetTransform);
 		Canvas.ForceUpdateCanvases();
@@ -48,7 +50,7 @@ public class CombatLogControl : SceneSingleton<CombatLogControl>
 		GameObject obj = Instantiate(entryPrefab);
 
 		CombatLogEntry log = obj.GetComponent<CombatLogEntry>();
-		log.Set(s, null, true, c.cardScriptableObject);
+		log.Set(s, null, true, c.cardScriptableObject, c.owningCharacter);
 
 		obj.transform.SetParent(targetTransform);
 		Canvas.ForceUpdateCanvases();
@@ -61,7 +63,7 @@ public class CombatLogControl : SceneSingleton<CombatLogControl>
 		popout.SetActive(true);
 		popoutText.text = text;
 		Canvas.ForceUpdateCanvases();
-		LayoutRebuilder.ForceRebuildLayoutImmediate((RectTransform)targetTransform.parent);
+		LayoutRebuilder.ForceRebuildLayoutImmediate((RectTransform)popout.transform.GetChild(0));
 	}
 
 	public void HidePopout()

@@ -12,16 +12,17 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 7be72ee52c7e0e54096110aa45c6f02c, type: 3}
   m_Name: Murderer
   m_EditorClassIdentifier: 
+  enemy: 1
   displayName: Murderer
-  model: {fileID: 6207216191786593460, guid: 6078833982850254cb8048b3aceb2d27, type: 3}
+  model: {fileID: 6595289190246238416, guid: 76911a8ce7ad17142858b3a2afa70ea0, type: 3}
   size: 1
   movement: 4
-  armor: 0
+  armor: 6
   toughness: 0
-  maxHP: 13
+  maxHP: 10
   maxEnergy: 0
   maxThreshold: -1
-  evasion: 0
+  evasion: 8
   weight: 0
   isMinion: 0
   allowAoO: 1
@@ -36,15 +37,16 @@ MonoBehaviour:
   cunning: 0
   prowess: 0
   cards:
-  - {fileID: 11400000, guid: 43219b2ff00886243a24da8a49c71632, type: 2}
-  - {fileID: 11400000, guid: 82bc5610bf1bb3d43a81d2a90481cfbc, type: 2}
   - {fileID: 11400000, guid: 4a0e43a9f7bc0a244a397494d1b44dba, type: 2}
   - {fileID: 11400000, guid: ecfe9c15cd5ba4f4bb4b836b1c18d52c, type: 2}
   - {fileID: 11400000, guid: ecfe9c15cd5ba4f4bb4b836b1c18d52c, type: 2}
   - {fileID: 11400000, guid: ecfe9c15cd5ba4f4bb4b836b1c18d52c, type: 2}
+  - {fileID: 11400000, guid: ee6706e1e30096c4f8550081f2a27773, type: 2}
   reactions: []
   bigPortrait: {fileID: 0}
   battlePortrait: {fileID: 0}
+  characterSmallHead: {fileID: 0}
   traits:
   - {fileID: 11400000, guid: 3b1323f54aabb3a4fa373d3acd143e47, type: 2}
+  - {fileID: 11400000, guid: 46871f6c77d7cb04988d2700528d5d16, type: 2}
   subclasses: []

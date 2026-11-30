@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Medkit
   m_EditorClassIdentifier: 
   displayName: Medkit
-  itemImage: {fileID: 0}
+  itemImage: {fileID: 21300000, guid: f7302a035a9777f47af69397bb8fbf4a, type: 3}
   weight: 2
   weapon: 0
   slotType: 0
@@ -29,6 +29,7 @@ MonoBehaviour:
     attack: 0
     physical: 0
     ranged: 0
+    other: 0
     range: 1
     threatRange: 0
     accuracy: 0
@@ -39,6 +40,9 @@ MonoBehaviour:
     disqualifierFunc: 
     intParam: 0
     stringParam: 
+    chargeEffectScriptableObject: {fileID: 0}
+    effectScriptableObject: {fileID: 0}
+    hitEffectScriptableObject: {fileID: 0}
     keywords: []
     postActionCommands: []
     postDamageFunctionName: 
@@ -51,8 +55,10 @@ MonoBehaviour:
       targetType: 0
       actionName: HalfHeal
       disqualiferFunction: AllowedToHealTarget
-    actionDescription: Heals a target for half of their max hp.
+    actionDescription: Range 1\nHeals a target for half of their max hp.
     actionDescriptionFunction: 
+    actionMessage: '{0} uses Medkit on {1}.'
+    fakeActionMessage: 
     uniqueName: 
     forcedTarget: {fileID: 0}
     cannotBeUsedOnOthers: 0

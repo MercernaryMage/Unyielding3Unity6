@@ -1,184 +1,176 @@
-using System;
 using System.Collections.Generic;
 using UnityEngine;
 
 public class Snipe : Card
 {
-    List<Tile> movePath;
-    List<Tile> litRouteTiles;
-    List<Tile> attackLine;
-    Character targetHero;
+	List<Tile> warnedTiles;
+	bool running;
 
-    public override void Execute()
-    {
-        List<Tile> myTiles = TileGrid.Instance.FindCharacter(owningCharacter);
-        Tile origin = myTiles[0];
-        int moveRange = owningCharacter.characterDefinition.movement;
+	public override void Execute()
+	{
+		MoveAwayIfNeeded(ReturnFromMoveAway);
+	}
 
-        MovementController.PathfindingRules rules = new MovementController.PathfindingRules();
-        rules.allowedToPathThroughAllies = true;
+	void ReturnFromMoveAway(bool moved)
+	{
+		List<Character> engagedHeroes = new List<Character>();
+		List<Character> allHeroes = new List<Character>();
 
-        Tile bestTile = null;
-        Character bestHero = null;
-        List<Tile> bestPath = null;
-        int bestPathLength = int.MaxValue;
+		foreach (Character hero in BattleController.Instance.heroes)
+		{
+			if (!hero.alive || hero.GetComponent<Recovering>() != null)
+			{
+				continue;
+			}
+			if (!TileGrid.Instance.DoesCharacterHaveLOSToCharacter(owningCharacter, hero))
+			{
+				continue;
+			}
 
-        List<Tile> candidates = TileGrid.Instance.GetAllTilesInRange(origin, moveRange);
-        if (!candidates.Contains(origin))
-        {
-            candidates.Add(origin);
-        }
+			allHeroes.Add(hero);
 
-        foreach (Tile candidate in candidates)
-        {
-            List<Tile> path;
-            if (candidate == origin)
-            {
-                path = new List<Tile>();
-            }
-            else
-            {
-                if (!TileGrid.Instance.WouldCharacterFitAtTile(owningCharacter, candidate))
-                {
-                    continue;
-                }
+			foreach (Character ally in BattleController.Instance.enemies)
+			{
+				if (ally == owningCharacter || !ally.alive || ally.GetComponent<Recovering>() != null)
+				{
+					continue;
+				}
+				if (TileGrid.AreCharactersAdjacent(hero, ally))
+				{
+					engagedHeroes.Add(hero);
+					break;
+				}
+			}
+		}
 
-                path = MovementController.Instance.FindRoute(owningCharacter, candidate, 0, rules);
-                if (path == null || path.Count > moveRange + 1)
-                {
-                    continue;
-                }
-            }
+		List<Character> targetPool = engagedHeroes.Count > 0 ? engagedHeroes : allHeroes;
+		if (targetPool.Count == 0)
+		{
+			ShowNoTarget(owningCharacter.token.transform.position);
+			Finish();
+			return;
+		}
 
-            foreach (Character hero in BattleController.Instance.heroes)
-            {
-                if (!hero.alive || hero.GetComponent<Downed>() != null)
-                {
-                    continue;
-                }
+		Util.Shuffle(targetPool);
+		Character targetHero = targetPool[0];
 
-                foreach (Tile heroTile in TileGrid.Instance.FindCharacter(hero))
-                {
-                    if (TileGrid.Distance(candidate, heroTile) <= 1)
-                    {
-                        continue;
-                    }
+		owningCharacter.SetFacing(TileGrid.Instance.GetFacingDirection(owningCharacter, targetHero));
 
-                    List<Tile> collisions = TileGrid.Instance.GetLineCollisions(candidate, heroTile);
-                    bool blocked = false;
-                    foreach (Tile collision in collisions)
-                    {
-                        if (collision.tileScriptableObject.blocksLOS)
-                        {
-                            blocked = true;
-                            break;
-                        }
-                    }
+		CombatLogControl.Instance.AddCard($"{ActionController.GetColoredName(owningCharacter)} targets {ActionController.GetColoredName(targetHero)} with <b><color=#{AIController.GetCardTextColor()}>{this}</color></b>", this);
 
-                    if (!blocked && path.Count < bestPathLength)
-                    {
-                        bestPathLength = path.Count;
-                        bestTile = candidate;
-                        bestHero = hero;
-                        bestPath = path;
-                    }
-                }
-            }
-        }
+		warnedTiles = new List<Tile>(TileGrid.Instance.FindCharacter(targetHero));
+		TileGrid.AddWarnings(warnedTiles, this);
 
-        if (bestTile == null)
-        {
-            Finish();
-            return;
-        }
+		running = true;
 
-        targetHero = bestHero;
-        movePath = bestPath;
-        litRouteTiles = Util.ExpandPathTiles(movePath, owningCharacter);
+		int shotTick = TurnControl.Instance.GetValue(owningCharacter);
+		TurnEventController.Instance.AddEvent(FireShot, shotTick);
 
-        if (movePath.Count == 0)
-        {
-            ShowAttack();
-        }
-        else
-        {
-            AnimationController.Instance.ShowTiles(litRouteTiles, Tile.OverlayType.PossibleMovement, Route, ShowAttack);
-        }
-    }
+		Finish();
+	}
 
-    void Route()
-    {
-        TileGrid.Instance.RouteAICharacterToTile(owningCharacter, new List<Tile>(movePath), ShowAttack);
-    }
+	void Cancel()
+	{
+		if (!running)
+		{
+			return;
+		}
 
-    void ShowAttack()
-    {
-        foreach (Tile t in litRouteTiles)
-        {
-            t.HideOverlay(Tile.OverlayType.PossibleMovement);
-        }
+		running = false;
+		TileGrid.RemoveWarnings(warnedTiles, this);
+	}
 
-        foreach (Character hero in BattleController.Instance.heroes)
-        {
-            if (!hero.alive || hero.GetComponent<Downed>() != null)
-            {
-                continue;
-            }
+	void FireShot()
+	{
+		if (!running)
+		{
+			TurnEventController.Instance.Pump();
+			return;
+		}
 
-            foreach (Tile heroTile in TileGrid.Instance.FindCharacter(hero))
-            {
-                if (TileGrid.Instance.GetDistanceBetweenCharacters(hero, owningCharacter) <= 1)
-                {
-                    FloatingCombatNumberController.Instance.QueueFloatingCombatNumber(owningCharacter, "Interrupted");
-                    Finish();
-                    return;
-                }
-            }
-        }
+		if (!owningCharacter.alive)
+		{
+			Cancel();
+			TurnEventController.Instance.Pump();
+			return;
+		}
 
-        Tile shootOrigin = TileGrid.Instance.FindCharacter(owningCharacter)[0];
-        Tile targetHeroTile = TileGrid.Instance.FindCharacter(targetHero)[0];
+		AnimationController.Instance.ScrollToCharacter(owningCharacter, FireShotActual, .5f);
+	}
 
-        attackLine = TileGrid.Instance.GetLineCollisions(shootOrigin, targetHeroTile);
-        attackLine.Sort((a, b) =>
-            Vector3.Distance(shootOrigin.transform.position, a.transform.position)
-            .CompareTo(Vector3.Distance(shootOrigin.transform.position, b.transform.position)));
+	void FireShotActual()
+	{
+		running = false;
+		TileGrid.RemoveWarnings(warnedTiles, this);
 
-        owningCharacter.SetFacing(TileGrid.Instance.GetFacingDirection(owningCharacter, targetHero));
+		List<Character> hitCharacters = GetTargetsOnTiles(warnedTiles);
 
-        AnimationController.Instance.ShowTiles(attackLine, Tile.OverlayType.PossibleAttck, FireShot);
-    }
+		ActionController.Instance.PlayAttackAnimation(owningCharacter, null, () =>
+		{
+			if (warnedTiles.Count == 0)
+			{
+				DealDamage(hitCharacters);
+				return;
+			}
 
-    void FireShot()
-    {
-        Character firstTarget = null;
-        foreach (Tile t in attackLine)
-        {
-            t.HideOverlay(Tile.OverlayType.PossibleAttck);
-            if (firstTarget == null && t.character != null && t.character.hero)
-            {
-                firstTarget = t.character;
-            }
-        }
+			AnimationController.Instance.ScrollToTile(warnedTiles[0], () => DealDamage(hitCharacters), .5f);
+		});
+	}
 
-        if (firstTarget == null)
-        {
-            firstTarget = targetHero;
-        }
+	void DealDamage(List<Character> hitCharacters)
+	{
+		if (hitCharacters.Count == 0)
+		{
+			Vector3 noTargetPosition = owningCharacter.token.transform.position;
+			if (warnedTiles.Count > 0)
+			{
+				noTargetPosition = warnedTiles[0].transform.position;
+			}
+			ShowNoTarget(noTargetPosition);
+		}
 
-		Targeted targeted = (Targeted)firstTarget.AddStatusEffect(Type.GetType("Targeted"), null);
-        targeted.causingCharacter = owningCharacter;
+		AttackCharacters(hitCharacters, new ActionController.AttackProfile(0, 0, 10, true));
 
-		Finish();        
-    }
+		float floatingTextTime = Mathf.Max(0, FloatingCombatNumberController.Instance.GetMaxQueueCount()) * 2f;
+		AnimationController.Instance.DelayedCallback(floatingTextTime, ScrollBackToShooter);
+	}
 
-    public static List<CardInstruction> GetCardInstructions(CardScriptableObject scriptableObject)
-    {
-        DisplayGrid.Instance.Clear(11, 8);
-        List<CardInstruction> instructions = new List<CardInstruction>();
-        instructions.Add(new CardInstruction("Move to the closest tile with line of sight to a hero"));
-        instructions.Add(new CardInstruction("Deal 10 damage to the first hero in the line"));
-        DisplayGrid.Instance.Show();
-        return instructions;
-    }
+	void ScrollBackToShooter()
+	{
+		if (!owningCharacter.alive)
+		{
+			TurnEventController.Instance.Pump();
+			return;
+		}
+
+		AnimationController.Instance.ScrollToCharacter(owningCharacter, () => TurnEventController.Instance.Pump(), .5f);
+	}
+
+	public override void OnCharacterKnockbackFinished(CharacterKnockbackFinishMessage message)
+	{
+		if (message.knockedBackCharacter == owningCharacter)
+		{
+			Cancel();
+		}
+	}
+
+	public override void OnCharacterDied(CharacterDiedMessage message)
+	{
+		if (message.character == owningCharacter)
+		{
+			Cancel();
+		}
+	}
+
+	public static List<CardInstruction> GetCardInstructions(CardScriptableObject scriptableObject, Character character )
+	{
+		DisplayGrid.Instance.Clear(11, 8);
+		List<CardInstruction> instructions = new List<CardInstruction>();		
+		
+		instructions.Add(new CardInstruction("Move away from nearby enemies"));
+		instructions.Add(new CardInstruction("Marks a target and uses <u>Charge</u>"));
+		instructions.Add(new CardInstruction());
+		instructions.Add(new CardInstruction("On <u>Charge</u> completion: deal 10 damage to characters in marked tiles"));
+		return instructions;
+	}
 }

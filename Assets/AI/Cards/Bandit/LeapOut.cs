@@ -16,7 +16,7 @@ public class LeapOut : Card
 			{
 				continue;
 			}
-			if (hero.GetComponent<Downed>() != null)
+			if (hero.GetComponent<Recovering>() != null)
 			{
 				continue;
 			}
@@ -60,18 +60,22 @@ public class LeapOut : Card
 			}
 			owningCharacter.SetFacing(TileGrid.Instance.GetFacingDirection(owningCharacter, target));
 			TileGrid.Instance.MoveCharacterToTile(owningCharacter, landingTile);
-			target.AddStatusEffect(typeof(Paralyzed), null);
-			Finish();
+			AnimationController.Instance.ScrollToCharacter(owningCharacter, ReturnFromScroll, .5f);
 		});
 	}
 
-	public static List<CardInstruction> GetCardInstructions(CardScriptableObject scriptableObject)
+	void ReturnFromScroll()
+	{
+		target.AddStatusEffect(typeof(Paralyzed), null);
+		Finish();
+	}
+
+	public static List<CardInstruction> GetCardInstructions(CardScriptableObject scriptableObject, Character character )
 	{
 		DisplayGrid.Instance.Clear(11, 8);
 		List<CardInstruction> instructions = new List<CardInstruction>();
 		instructions.Add(new CardInstruction("Teleport adjacent to the farthest enemy"));
-		instructions.Add(new CardInstruction("Apply Paralyzed to them"));
-		DisplayGrid.Instance.Show();
+		instructions.Add(new CardInstruction("Apply <u>Paralyzed</u> to them"));
 		return instructions;
 	}
 }

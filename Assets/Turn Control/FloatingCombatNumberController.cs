@@ -8,6 +8,7 @@ public class FloatingCombatNumberController : SceneSingleton<FloatingCombatNumbe
 {
 	class FloatingCombatData
 	{
+		public CharacterToken token;
 		public Vector3 tokenPosition;
 		public float time;
 		public List<string> messages = new List<string>();
@@ -27,12 +28,25 @@ public class FloatingCombatNumberController : SceneSingleton<FloatingCombatNumbe
 			if (combatData.Value.time <= 0 && combatData.Value.messages.Count > 0)
 			{
 				
-				ShowFloatingCombatNumber(combatData.Value.tokenPosition +
-					Vector3.up * 1.5f * combatData.Key.characterDefinition.size, combatData.Value.messages[0]);
+				ShowFloatingCombatNumber(GetCurrentSpawnPosition(combatData.Value), combatData.Value.messages[0]);
 				combatData.Value.messages.RemoveAt(0);
 				combatData.Value.time = messageDelay;
 			}
 		}
+	}
+
+	Vector3 GetSpawnPosition(Character c)
+	{
+		return c.token.GetHealthBarPosition();
+	}
+
+	Vector3 GetCurrentSpawnPosition(FloatingCombatData floatingCombatData)
+	{
+		if (floatingCombatData.token != null && !AnimationController.Instance.skipAnimations)
+		{
+			return floatingCombatData.token.GetHealthBarPosition();
+		}
+		return floatingCombatData.tokenPosition;
 	}
 
 	public void QueueFloatingCombatNumber(Character c, string message)
@@ -44,20 +58,33 @@ public class FloatingCombatNumberController : SceneSingleton<FloatingCombatNumbe
 		if (data.ContainsKey(c))
 		{
 			data[c].messages.Add(message);
-			data[c].tokenPosition = c.token.transform.position;
+			data[c].token = c.token;
+			data[c].tokenPosition = GetSpawnPosition(c);
 		}
 		else
 		{
 			FloatingCombatData floatingCombatData = new FloatingCombatData();
 			floatingCombatData.messages.Add(message);
-			floatingCombatData.tokenPosition = c.token.transform.position;
+			floatingCombatData.token = c.token;
+			floatingCombatData.tokenPosition = GetSpawnPosition(c);
 			data[c] = (floatingCombatData);
 		}
 	}
 
-	void ShowFloatingCombatNumber(Vector3 position, string number)
+	public void ShowFloatingCombatNumber(Vector3 position, string number)
 	{
 		GameObject obj = Instantiate(FloatingCombatNumberPrefab);
 		obj.GetComponent<FloatingCombatNumber>().Set(position, number);
+	}
+
+	public int GetMaxQueueCount()
+	{
+		List<KeyValuePair<Character, FloatingCombatData>> listData = data.ToList();
+		int max = -1;
+		foreach (KeyValuePair<Character, FloatingCombatData> pairs in listData)
+		{
+			max = Mathf.Max(max, pairs.Value.messages.Count);
+		}
+		return max;
 	}
 }

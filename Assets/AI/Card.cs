@@ -2,7 +2,11 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using Unity.VisualScripting;
+#if UNITY_EDITOR
+using UnityEditor;
+#endif
 using UnityEngine;
+using UnityEngine.TextCore.Text;
 
 public enum InstructionType
 {
@@ -26,18 +30,47 @@ public class CardInstruction
 }
 
 [Serializable]
-public class Card 
+public class Card : IMessageReceiver
 {
+	bool exiting = false;
 	public Character owningCharacter;
 	public CardScriptableObject cardScriptableObject;
 
 	public bool isRevealed = false;
 
+	bool listening;
+
 	public void Set(CardScriptableObject c)
 	{
+#if UNITY_EDITOR
+		EditorApplication.playModeStateChanged += OnEditorChangeState;
+#endif
 		cardScriptableObject = c;
+		MessagePump.Instance.AddListener(this);
 	}
-	
+
+#if UNITY_EDITOR
+	public void OnEditorChangeState(PlayModeStateChange state)
+	{
+		if (state == PlayModeStateChange.ExitingPlayMode)
+		{
+			exiting = true;
+		}
+	}
+#endif
+
+	public void OnDestroy()
+	{
+		if (exiting)
+		{
+			return;
+		}
+		if (MessagePump.Instance)
+		{
+			MessagePump.Instance.RemoveListener(this);
+		}
+	}
+
 	virtual public void Execute()
 	{
 
@@ -45,12 +78,15 @@ public class Card
 
 	static public void Finish()
 	{
+		float time = FloatingCombatNumberController.Instance.GetMaxQueueCount() * 2f;
+
 		if (ActionController.Instance.queuedActions.Count > 0)
 		{
 			ActionController.Instance.DoQueuedAction();
 			return;
 		}
-		BattleController.Instance.CardFinished();
+		ImposedControl.Instance.Run();
+		BattleController.Instance.CardFinished(time);
 	}
 
 	public Dictionary<Character, Tuple<List<Tile>, Tile>> RouteToAllClosestCharacters(bool targetHeroes)
@@ -71,7 +107,7 @@ public class Card
 				continue;
 			}
 
-			if (target.gameObject.GetComponent<Downed>() != null)
+			if (target.gameObject.GetComponent<Recovering>() != null)
 			{
 				continue;
 			}
@@ -98,7 +134,7 @@ public class Card
 
 					if (!routes.ContainsKey(target))
 					{
-						Tuple<List<Tile>, Tile> data = new Tuple<List<Tile>, Tile>(MovementController.Instance.FindRoute(owningCharacter, trueTile, 0, rules), trueTile);
+						Tuple<List<Tile>, Tile> data = new Tuple<List<Tile>, Tile>(MovementController.Instance.FindRoute(owningCharacter, trueTile, 0, rules, owningCharacter.currentMovement), trueTile);
 						if (data.Item1 != null)
 						{
 							routes[target] = data;
@@ -163,7 +199,7 @@ public class Card
 			{
 				continue;
 			}
-			if (ally.gameObject.GetComponent<Downed>() != null)
+			if (ally.gameObject.GetComponent<Recovering>() != null)
 			{
 				continue;
 			}
@@ -211,13 +247,15 @@ public class Card
 
 	//if any enemy is within threatRange, moves to a random one of the reachable tiles
 	//farthest from all enemies, then calls onComplete; calls onComplete immediately if
-	//no move is needed or no tile is farther than the current one
-	public void MoveAwayIfNeeded(Action onComplete, int threatRange = 3)
+	//no move is needed or no tile is farther than the current one; the bool passed to
+	//onComplete is true only if a movement actually happened, and a card that moved
+	//this way is not allowed to move a second time
+	public void MoveAwayIfNeeded(Action<bool> onComplete, int threatRange = 3)
 	{
 		bool foundAny = false;
 		foreach (Character hero in BattleController.Instance.heroes)
 		{
-			if (!hero.alive || hero.GetComponent<Downed>() != null)
+			if (!hero.alive || hero.GetComponent<Recovering>() != null)
 			{
 				continue;
 			}
@@ -230,7 +268,7 @@ public class Card
 
 		if (!foundAny)
 		{
-			onComplete();
+			onComplete(false);
 			return;
 		}
 
@@ -281,30 +319,36 @@ public class Card
 
 		if (bestRoutes.Count == 0)
 		{
-			onComplete();
+			onComplete(false);
 			return;
 		}
 
 		List<Tile> movePath = bestRoutes[UnityEngine.Random.Range(0, bestRoutes.Count)];
 		if (movePath.Count <= 1)
 		{
-			onComplete();
+			onComplete(false);
 			return;
 		}
 
 		List<Tile> litRouteTiles = Util.ExpandPathTiles(movePath, owningCharacter);
-		Action hideAndComplete = () =>
+		Action<bool> hideAndComplete = (moved) =>
 		{
 			foreach (Tile t in litRouteTiles)
 			{
 				t.HideOverlay(Tile.OverlayType.PossibleMovement);
 			}
-			onComplete();
+			onComplete(moved);
 		};
 		AnimationController.Instance.ShowTiles(litRouteTiles, Tile.OverlayType.PossibleMovement, () =>
 		{
-			TileGrid.Instance.RouteAICharacterToTile(owningCharacter, new List<Tile>(movePath), hideAndComplete);
-		}, hideAndComplete);
+			TileGrid.Instance.RouteAICharacterToTile(owningCharacter, new List<Tile>(movePath), () =>
+			{
+				hideAndComplete(true);
+			});
+		}, () =>
+		{
+			hideAndComplete(false);
+		});
 	}
 
 	int GetMinDistanceToThreats(Tile tile, List<Character> threats)
@@ -322,6 +366,32 @@ public class Card
 			}
 		}
 		return minDist;
+	}
+
+	public List<Character> GetTargetsOnTiles(List<Tile> tiles)
+	{
+		List<Character> targets = TileGrid.GetCharactersOnTiles(tiles);
+
+		NoFriendlyFire noFriendlyFire = owningCharacter.gameObject.GetComponent<NoFriendlyFire>();
+		if (noFriendlyFire != null)
+		{
+			noFriendlyFire.SpareAllies(targets);
+		}
+
+		return targets;
+	}
+
+	public void AttackCharacters(List<Character> targets, ActionController.AttackProfile attackProfile)
+	{
+		foreach (Character c in targets)
+		{
+			ActionController.Instance.AttackCharacter(c, owningCharacter, attackProfile);
+		}
+	}
+
+	public void ShowNoTarget(Vector3 position)
+	{
+		FloatingCombatNumberController.Instance.ShowFloatingCombatNumber(position + Vector3.up * 1.5f, "no target");
 	}
 
 	public string GetCardName()
@@ -342,5 +412,26 @@ public class Card
 	public bool GetBoolValue(string s)
 	{
 		return cardScriptableObject.GetTagBoolValue(s);
+	}
+
+	public virtual void OnCharacterKnockbackFinished(CharacterKnockbackFinishMessage message) { }
+
+	public virtual void OnCharacterDied(CharacterDiedMessage message) { }
+
+	public void ReceiveMessage(Message message)
+	{
+		if (message.messageType == MessageType.CharacterKnockbackFinished)
+		{
+			OnCharacterKnockbackFinished((CharacterKnockbackFinishMessage)message);
+		}
+		else if (message.messageType == MessageType.CharacterDied)
+		{
+			OnCharacterDied((CharacterDiedMessage)message);
+		}
+	}
+
+	public virtual bool FailSilently()
+	{
+		return false;
 	}
 }

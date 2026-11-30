@@ -1,12 +1,9 @@
-using JetBrains.Annotations;
 using System.Collections;
 using System.Collections.Generic;
 using TMPro;
-using UnityEditor.UIElements;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
-using static UnityEngine.GraphicsBuffer;
 
 public class CharacterEditor : SceneSingleton<CharacterEditor>
 {
@@ -34,8 +31,11 @@ public class CharacterEditor : SceneSingleton<CharacterEditor>
 	public GameObject traitDisplayPrefab;
 	public Transform traitTarget;
 	List<GameObject> createdTraits = new List<GameObject>();
+	CharacterEditorCharacter lastEditorCharacter = null;
 
 	public GameObject addButton;
+
+	int inventoryDeleteFrame = -1;
 
 	private void Start()
 	{
@@ -43,12 +43,21 @@ public class CharacterEditor : SceneSingleton<CharacterEditor>
 		{
 			characterTargets[i].Set(PersistenceManager.Instance.currentTeam[i]);
 		}
-		SetToCharacter(PersistenceManager.Instance.currentTeam[0]);
+		SetToCharacter(PersistenceManager.Instance.currentTeam[0], characterTargets[0]);
 		addButton.SetActive(!PersistenceManager.Instance.GetFlag("AdvantagesLocked") == true);
 	}
 
-	public void SetToCharacter(StorageCharacter storageCharacter)
+	public void SetToCharacter(StorageCharacter storageCharacter, CharacterEditorCharacter editorCharacter)
 	{
+		if (lastEditorCharacter != null)
+		{
+			lastEditorCharacter.highlightFrame.SetActive(false);
+		}
+		if (editorCharacter)
+		{
+			editorCharacter.highlightFrame.SetActive(true);
+		}
+		lastEditorCharacter = editorCharacter;
 		subclassDispaly.SetActive(!PersistenceManager.Instance.GetFlag("WeaponSlotsLocked"));
 		currentCharacter = storageCharacter;
 		characterPortrait.sprite = storageCharacter.characterDefintion.bigPortrait;
@@ -120,7 +129,7 @@ public class CharacterEditor : SceneSingleton<CharacterEditor>
 
 	public void ResetToBase()
 	{
-		SetToCharacter(currentCharacter);
+		SetToCharacter(currentCharacter, lastEditorCharacter);
 	}
 
 	public void AddAdvantageClicked()
@@ -136,9 +145,16 @@ public class CharacterEditor : SceneSingleton<CharacterEditor>
 
 	public void RemoveItemFromInventory(ItemScriptableObject itemScriptableObject)
 	{
+		bool paneWasShowing = AdvantageSelectionPane.Instance.IsShowing();
+		inventoryDeleteFrame = Time.frameCount;
+
 		currentCharacter.advantages.Remove(itemScriptableObject);
-		AdvantageSelectionPane.Instance.HandleItemReturn(itemScriptableObject);
 		ResetToBase();
+
+		if (paneWasShowing)
+		{
+			AdvantageSelectionPane.Instance.Set();
+		}
 	}
 
 	public void ShuffleItemDisplay()
@@ -154,6 +170,11 @@ public class CharacterEditor : SceneSingleton<CharacterEditor>
 	{
 		if (Input.GetMouseButtonUp(0))
 		{
+			if (inventoryDeleteFrame == Time.frameCount)
+			{
+				return;
+			}
+
 			PointerEventData pointerData = new PointerEventData(EventSystem.current);
 			pointerData.position = Input.mousePosition;
 
@@ -162,7 +183,7 @@ public class CharacterEditor : SceneSingleton<CharacterEditor>
 			bool keepOpen = false;
 			foreach (RaycastResult result in results)
 			{
-				if (UTag.HasTag(result.gameObject, "KeepScreenOpen"))
+				if (HasKeepOpenTag(result.gameObject))
 				{
 					keepOpen = true;
 					break;
@@ -173,5 +194,19 @@ public class CharacterEditor : SceneSingleton<CharacterEditor>
 				AdvantageSelectionPane.Instance.Hide();
 			}
 		}
+	}
+
+	bool HasKeepOpenTag(GameObject obj)
+	{
+		Transform current = obj.transform;
+		while (current != null)
+		{
+			if (UTag.HasTag(current.gameObject, "KeepScreenOpen"))
+			{
+				return true;
+			}
+			current = current.parent;
+		}
+		return false;
 	}
 }

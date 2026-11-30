@@ -5,10 +5,15 @@ using UnityEngine.TextCore.Text;
 
 public class UIController : SceneSingleton<UIController>
 {
+	public Transform worldUI;
+	public FancyHeroDisplay heroDisplay;
+	public GameObject characterSelectorVisualPrefab;
+	public GameObject characterTurnIndicatorPrefab;
+
 	public void Hide()
 	{
-		HeroDisplayRouter.Instance.Hide(false) ;
-		EnemyDisplay.Instance.Hide();
+		CharacterInspector.Instance.Hide();
+		//heroDisplay.Hide(false) ;
 	}
 
 	public void NothingClicked()
@@ -38,44 +43,54 @@ public class UIController : SceneSingleton<UIController>
 	{
 		if (character.hero)
 		{
-			ShowHero(character, false);
-			HideEnemy();
+			ShowHero(character, true);
 			return;
 		}
 		else
 		{
-			HideHero();
 			ShowEnemy(character);
 		}
 	}
 
 	public void ShowEnemy(Character character)
 	{
-		EnemyDisplay.Instance.Show();
-		EnemyDisplay.Instance.Set(character);
+		CharacterInspector.Instance.Set(character);
 	}
 
-	public void HideEnemy()
+	public void ShowHero(Character character, bool useInspector)
 	{
-		EnemyDisplay.Instance.Hide();
+		if (useInspector)
+		{
+			CharacterInspector.Instance.Set(character);
+		}
+		else
+		{
+			heroDisplay.Show();
+			heroDisplay.Set(character);
+		}
 	}
 
-	public void ShowHero(Character character, bool main)
+	public void ShowHeroPreview(StorageCharacter storageCharacter)
 	{
-		HeroDisplayRouter.Instance.Show(main);
-		HeroDisplayRouter.Instance.Set(character, main);
+		heroDisplay.Show();
+		heroDisplay.Set(storageCharacter);
 	}
 
 	public void HideHero()
 	{
-		HeroDisplayRouter.Instance.Hide(false);
+		heroDisplay.Hide(false);
 	}
 
 	public void UpdateAfterUsage()
 	{
-		if (HeroDisplayRouter.Instance.mainDisplay.showing)
+		if (heroDisplay.showing)
 		{
-			HeroDisplayRouter.Instance.UpdateWithLastCharacter(true);
+			heroDisplay.UpdateWithLastCharacter();
 		}
+	}
+
+	public void UpdateWithLastCharacter()
+	{
+		heroDisplay.UpdateWithLastCharacter();
 	}
 }

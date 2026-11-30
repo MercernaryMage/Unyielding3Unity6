@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Curse Paper
   m_EditorClassIdentifier: 
   displayName: Curse Paper
-  itemImage: {fileID: 0}
+  itemImage: {fileID: 21300000, guid: 90be9134ea5958b4aad03f1b2feb25e7, type: 3}
   weight: 1
   weapon: 0
   slotType: 0
@@ -29,6 +29,7 @@ MonoBehaviour:
     attack: 0
     physical: 0
     ranged: 0
+    other: 0
     range: 1000
     threatRange: 0
     accuracy: 0
@@ -38,7 +39,10 @@ MonoBehaviour:
     chargesTaken: 0
     disqualifierFunc: 
     intParam: 0
-    stringParam: Cursed
+    stringParam: Inaccuracy
+    chargeEffectScriptableObject: {fileID: 0}
+    effectScriptableObject: {fileID: 0}
+    hitEffectScriptableObject: {fileID: 0}
     keywords: []
     postActionCommands: []
     postDamageFunctionName: 
@@ -50,9 +54,11 @@ MonoBehaviour:
     targetedAction:
       targetType: 1
       actionName: GiveStatusEffect
-      disqualiferFunction: StatusEffectStacking
-    actionDescription: Gives target Inaccuracy
+      disqualiferFunction: 
+    actionDescription: Gives target <u>Inaccuracy</u>
     actionDescriptionFunction: 
+    actionMessage: '{0} uses curse on {1}.'
+    fakeActionMessage: 
     uniqueName: 
     forcedTarget: {fileID: 0}
     cannotBeUsedOnOthers: 0

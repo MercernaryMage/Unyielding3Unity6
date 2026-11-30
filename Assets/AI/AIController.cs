@@ -16,14 +16,44 @@ public class AIController : SceneSingleton<AIController>
 		}
 		if (character.alive && (character.cards.Count > 0 || character.cardDiscard.Count > 0))
 		{
-			AICardDisplay.Instance.Dismiss();
-			AICardDisplay.Instance.ShowCard(character.cards[0].cardScriptableObject, CardDisplay.CardType.Card);
-			CardStartMessage cardStartMessage = new CardStartMessage();
-			cardStartMessage.character = character;
-			cardStartMessage.card = character.cards[0];
-			MessagePump.Instance.SendMessage(cardStartMessage);
-			CombatLogControl.Instance.AddCard($"{character.displayName} uses {character.cards[0].GetCardName()}", character.cards[0]);
-			character.cards[0].Execute();
+			DiscardSilentFailures(character);
+			AICardDisplay.Instance.Dismiss(true);
+			CardScriptableObject cardScriptableObject = character.cards[0].cardScriptableObject;
+			if (PersistenceManager.Instance.HasCardBeenPlayed(cardScriptableObject))
+			{
+				AICardDisplay.Instance.ShowCard(cardScriptableObject, CardDisplay.CardType.Card, character);
+				ResolveCard(character);
+			}
+			else
+			{
+				AICardDisplay.Instance.ShowCardAndWaitForDismiss(cardScriptableObject, CardDisplay.CardType.Card, character, () => ResolveCard(character));
+			}
+		}
+	}
+
+	void ResolveCard(Character character)
+	{
+		PersistenceManager.Instance.MarkCardPlayed(character.cards[0].cardScriptableObject);
+		CardStartMessage cardStartMessage = new CardStartMessage();
+		cardStartMessage.character = character;
+		cardStartMessage.card = character.cards[0];
+		MessagePump.Instance.SendMessage(cardStartMessage);
+		CombatLogControl.Instance.AddCard($"{ActionController.GetColoredName(character)} uses <u><b><color=#{GetCardTextColor()}>{character.cards[0].GetCardName()}</color></b></u>", character.cards[0]);
+		character.cards[0].Execute();
+	}
+
+	public static string GetCardTextColor()
+	{
+		return "8e5911";
+	}
+
+	void DiscardSilentFailures(Character character)
+	{
+		int remaining = character.cards.Count + character.cardDiscard.Count;
+		while (remaining > 0 && character.cards.Count > 0 && character.cards[0].FailSilently())
+		{
+			Reshuffle(character);
+			--remaining;
 		}
 	}
 
@@ -46,26 +76,15 @@ public class AIController : SceneSingleton<AIController>
 		Util.Shuffle(c.cards);
 	}
 
-	void ReshuffleReactions(Character c)
-	{
-		c.reactions.AddRange(c.reactionDiscard);
-		c.reactionDiscard.Clear();
-		Util.Shuffle(c.reactions);
-	}
-
 	public void DoReaction(Character reactingCharacter, Character attacker)
 	{
-		BattleController.RemoveControlFromPlayer(HeroDisplayRouter.Instance.mainDisplay.lastCharacter);
+		BattleController.RemoveControlFromPlayer(UIController.Instance.heroDisplay.lastCharacter);
 		reactingCharacter.reactions[0].Prep(attacker);
 		reactingCharacter.reactions[0].Execute();
 		Reaction reaction = reactingCharacter.reactions[0];
 		reactingCharacter.reactions.RemoveAt(0);
-		reactingCharacter.reactionDiscard.Add(reaction);
-		if (reactingCharacter.reactions.Count == 0)
-		{
-			ReshuffleReactions(reactingCharacter);
-		}
-		CombatLogControl.Instance.AddCard($"{reactingCharacter} reacts with {reaction.GetCurrentCard()}", reaction.GetCurrentCard());
-		AICardDisplay.Instance.ShowCard(reaction.GetCurrentCard().cardScriptableObject, reaction.isAggravatged? CardDisplay.CardType.AggravatedReaction : CardDisplay.CardType.Reaction);
+		reactingCharacter.reactions.Add(reaction);
+		CombatLogControl.Instance.AddCard($"{ActionController.GetColoredName(reactingCharacter)} reacts with <color=#{GetCardTextColor()}>{reaction.GetCurrentCard()}</color>", reaction.GetCurrentCard());
+		AICardDisplay.Instance.ShowCard(reaction.GetCurrentCard().cardScriptableObject, reaction.isAggravatged? CardDisplay.CardType.AggravatedReaction : CardDisplay.CardType.Reaction, reactingCharacter);
 	}
 }

@@ -28,7 +28,11 @@ public class Intimidate : ReactionBase
 
 		currentTarget = target;
 		route = routes[target];
-		Util.ShortenPathToMaxRange(route, owningCharacter.characterDefinition.movement + 1);
+		if (!Util.ShortenPathToMaxRange(route, owningCharacter.characterDefinition.movement + 1))
+		{
+			ContinueOrFinish();
+			return;
+		}
 		litRouteTiles = Util.ExpandPathTiles(route.Item1, owningCharacter);
 		AnimationController.Instance.ShowTiles(litRouteTiles, Tile.OverlayType.PossibleMovement, ReturnFromShowingTiles, ReturnFromRoute);
 	}
@@ -89,12 +93,12 @@ public class Intimidate : ReactionBase
 
 	
 
-	public static List<CardInstruction> GetCardInstructions(CardScriptableObject scriptableObject)
+	public static List<CardInstruction> GetCardInstructions(CardScriptableObject scriptableObject, Character character )
 	{
 		DisplayGrid.Instance.Clear(12, 8);
 		List<CardInstruction> instructions = new List<CardInstruction>();
 		instructions.Add(new CardInstruction("Move to the attacker"));
-		instructions.Add(new CardInstruction("Knock them down if adjacent"));
+		instructions.Add(new CardInstruction("Apply <u>Knocked Down</u> if adjacent"));
 		if (scriptableObject.GetTagBoolValue("Aggravated"))
 		{
 			instructions.Add(new CardInstruction("Aggravated: repeat on the farthest reachable enemy"));

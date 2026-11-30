@@ -14,7 +14,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   className: Chop
   cardDisplayName: Chop
-  intValues: 
-  floatValues: []
-  stringValues: []
-  boolValues: 
+  tags:
+  - tagName: Damage
+    stringData: 
+    floatData: 0
+    intData: 6
+    boolData: 0
+  effects: []

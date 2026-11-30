@@ -1,0 +1,52 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7be72ee52c7e0e54096110aa45c6f02c, type: 3}
+  m_Name: Assassin
+  m_EditorClassIdentifier: 
+  enemy: 1
+  displayName: Murderer
+  model: {fileID: 9050739958934784618, guid: 23def8f0a26bbff4cad3a0052d41bd24, type: 3}
+  size: 2
+  movement: 4
+  armor: 6
+  toughness: 0
+  maxHP: 22
+  maxEnergy: 0
+  maxThreshold: -1
+  evasion: 0
+  weight: 0
+  isMinion: 0
+  allowAoO: 1
+  maxDetermination: 0
+  isScannable: 0
+  slots: 
+  weapons:
+  - item: {fileID: 0}
+  - item: {fileID: 0}
+  - item: {fileID: 0}
+  advantages: []
+  cunning: 0
+  prowess: 0
+  cards:
+  - {fileID: 11400000, guid: 4a0e43a9f7bc0a244a397494d1b44dba, type: 2}
+  - {fileID: 11400000, guid: ecfe9c15cd5ba4f4bb4b836b1c18d52c, type: 2}
+  - {fileID: 11400000, guid: ecfe9c15cd5ba4f4bb4b836b1c18d52c, type: 2}
+  - {fileID: 11400000, guid: ee6706e1e30096c4f8550081f2a27773, type: 2}
+  - {fileID: 11400000, guid: 1f20a652fcf87e14f852bec145c9215d, type: 2}
+  reactions: []
+  bigPortrait: {fileID: 0}
+  battlePortrait: {fileID: 0}
+  characterSmallHead: {fileID: 0}
+  traits:
+  - {fileID: 11400000, guid: facb4e2e4d177ee4fa93e8acbde4826b, type: 2}
+  - {fileID: 11400000, guid: 46871f6c77d7cb04988d2700528d5d16, type: 2}
+  subclasses: []

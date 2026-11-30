@@ -19,7 +19,7 @@ public class ExtendoChain : Card
 			{
 				continue;
 			}
-			if (hero.gameObject.GetComponent<Downed>() != null)
+			if (hero.gameObject.GetComponent<Recovering>() != null)
 			{
 				continue;
 			}
@@ -49,7 +49,7 @@ public class ExtendoChain : Card
 		owningCharacter.SetFacing(TileGrid.Instance.GetFacingDirection(owningCharacter, targetHero));
 		ActionController.Instance.PlayAttackAnimation(owningCharacter, null, () =>
 		{
-			AttackResults results = ActionController.Instance.AttackCharacter(targetHero, owningCharacter, new ActionController.AttackProfile(1, 6, 0));
+			AttackResults results = ActionController.Instance.AttackCharacter(targetHero, owningCharacter, new ActionController.AttackProfile(1, 6, 0, true));
 
 			foreach (Tile t in tilesAndDirection.tiles)
 			{
@@ -65,7 +65,7 @@ public class ExtendoChain : Card
 		});
 	}
 
-	public static List<CardInstruction> GetCardInstructions(CardScriptableObject scriptableObject)
+	public static List<CardInstruction> GetCardInstructions(CardScriptableObject scriptableObject, Character character )
 	{
 		DisplayGrid.Instance.Clear(11, 8);
 		List<CardInstruction> instructions = new List<CardInstruction>();

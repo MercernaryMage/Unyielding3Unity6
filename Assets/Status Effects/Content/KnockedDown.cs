@@ -4,7 +4,7 @@ public class KnockedDown : StatusEffect
 {
 	public bool cleared = false;
 
-	public override string GetDisplayName()
+	public override string GetStatusEffectKey()
 	{
 		return "Knocked Down";
 	}
@@ -17,7 +17,7 @@ public class KnockedDown : StatusEffect
 		{
 			MovementController.Instance.ShowMovement(character);
 		}
-		HeroDisplayRouter.Instance.mainDisplay.UpdateWithLastCharacter();
+		UIController.Instance.heroDisplay.UpdateWithLastCharacter();
 	}
 
 	public override void CharacterStartTurn(CharacterStartTurnMessage characterStartTurnMessage)
@@ -32,7 +32,7 @@ public class KnockedDown : StatusEffect
 		if (character.hero == true)
 		{
 			character.currentMovement = 0;
-			HeroDisplayRouter.Instance.mainDisplay.UpdateWithLastCharacter();
+			UIController.Instance.heroDisplay.UpdateWithLastCharacter();
 		}
 	}
 
@@ -41,12 +41,8 @@ public class KnockedDown : StatusEffect
 		if (characterAttackingMessage.attacker == character)
 		{
 			characterAttackingMessage.accuracy -= 1;
-			characterAttackingMessage.AddToAccuracyString($"-1 ({GetDisplayName()})");
+			characterAttackingMessage.AddToAccuracyString($"-1 ({GetExplanationName()})");
 		}
 	}
 
-	public override string GetEffectText()
-	{
-		return "Loses all movement now and at turn start.  Attacks have -1 accuracy.  Will be removed at the start of the units turn.";
-	}
 }

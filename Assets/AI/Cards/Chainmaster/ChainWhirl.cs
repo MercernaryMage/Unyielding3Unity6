@@ -46,7 +46,7 @@ public class ChainWhirl : Card
 			{
 				continue;
 			}
-			if (hero.gameObject.GetComponent<Downed>() != null)
+			if (hero.gameObject.GetComponent<Recovering>() != null)
 			{
 				continue;
 			}
@@ -95,7 +95,7 @@ public class ChainWhirl : Card
 		});
 	}
 
-	public static List<CardInstruction> GetCardInstructions(CardScriptableObject scriptableObject)
+	public static List<CardInstruction> GetCardInstructions(CardScriptableObject scriptableObject, Character character )
 	{
 		DisplayGrid.Instance.Clear(11, 8);
 		List<CardInstruction> instructions = new List<CardInstruction>();

@@ -16,14 +16,12 @@ public class Whirl : Card
 		Dictionary<Character, Tuple<List<Tile>, Tile>> routes = RouteToAllClosestCharacters(true);
 
 		route = Util.FindSmallestRoute(routes, null);
-		if (route == null)
+		if (route == null || !Util.ShortenPathToMaxRange(route, owningCharacter.characterDefinition.movement + 1))
 		{
 			Debug.Log("No possible route");
 			Finish();
 			return;
 		}
-
-		Util.ShortenPathToMaxRange(route, owningCharacter.characterDefinition.movement + 1);
 
 		litRouteTiles = Util.ExpandPathTiles(route.Item1, owningCharacter);
 		AnimationController.Instance.ShowTiles(litRouteTiles, Tile.OverlayType.PossibleMovement, Route, ReturnFromShowingTiles);
@@ -75,6 +73,12 @@ public class Whirl : Card
 
 	public void ReturnFromShowingAttackTiles()
 	{
+		Character faceCharacter = GetFirstHitHero();
+		if (faceCharacter != null)
+		{
+			owningCharacter.SetFacing(TileGrid.Instance.GetFacingDirection(owningCharacter, faceCharacter));
+		}
+
 		List<Character> hitCharacters = new List<Character>();
 		ActionController.Instance.PlayAttackAnimation(owningCharacter, null, () =>
 		{
@@ -83,8 +87,11 @@ public class Whirl : Card
 				if (t.character && t.character.hero && !hitCharacters.Contains(t.character))
 				{
 					hitCharacters.Add(t.character);
-					ActionController.Instance.AttackCharacter(t.character, owningCharacter, new ActionController.AttackProfile(1, 6, 0));
-					ActionController.Instance.KnockBack(t.character, TileGrid.Instance.FindCharacter(owningCharacter), 1);
+					ActionController.AttackResults results = ActionController.Instance.AttackCharacter(t.character, owningCharacter, new ActionController.AttackProfile(1, GetIntValue("Damage"), 0));
+					if (results.hit)
+					{
+						ActionController.Instance.KnockBack(t.character, TileGrid.Instance.FindCharacter(owningCharacter), 1);
+					}
 				}
 				t.HideOverlay(Tile.OverlayType.PossibleAttck);
 			}
@@ -93,7 +100,19 @@ public class Whirl : Card
 		});
 	}
 
-	public static List<CardInstruction> GetCardInstructions(CardScriptableObject scriptableObject)
+	Character GetFirstHitHero()
+	{
+		foreach (Tile t in hitTiles)
+		{
+			if (t.character && t.character.hero)
+			{
+				return t.character;
+			}
+		}
+		return null;
+	}
+
+	public static List<CardInstruction> GetCardInstructions(CardScriptableObject scriptableObject, Character character )
 	{
 		DisplayGrid.Instance.Clear(12, 8);
 		List<CardInstruction> instructions = new List<CardInstruction>();

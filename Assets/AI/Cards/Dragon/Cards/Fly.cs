@@ -25,6 +25,11 @@ public class Fly : Card
 
 		owningCharacter.SetFacing(TileGrid.Instance.GetFacingDirection(owningCharacter, target));
 
+		AnimationController.Instance.ScrollToCharacter(owningCharacter, ShowAttackTiles);
+	}
+
+	void ShowAttackTiles()
+	{
 		List<Tile> attackTiles = TileGrid.Instance.FindCharacter(target);
 		AnimationController.Instance.ShowTiles(attackTiles, Tile.OverlayType.PossibleAttck, ReturnFromShowingAttackTiles);
 	}
@@ -56,7 +61,7 @@ public class Fly : Card
 			{
 				continue;
 			}
-			if (hero.gameObject.GetComponent<Downed>() != null)
+			if (hero.gameObject.GetComponent<Recovering>() != null)
 			{
 				continue;
 			}
@@ -76,7 +81,7 @@ public class Fly : Card
 			.FirstOrDefault();
 	}
 
-	public static List<CardInstruction> GetCardInstructions(CardScriptableObject scriptableObject)
+	public static List<CardInstruction> GetCardInstructions(CardScriptableObject scriptableObject, Character character )
 	{
 		DisplayGrid.Instance.Clear(11, 8);
 		List<CardInstruction> instructions = new List<CardInstruction>();
