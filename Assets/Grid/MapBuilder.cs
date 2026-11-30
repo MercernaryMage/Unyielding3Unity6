@@ -240,7 +240,7 @@ public class MapBuilder : SceneSingleton<MapBuilder>
 				t.tileScriptableObject = tileScriptableObject;
 
 				tileObj.transform.SetParent(obj.transform);
-				tileObj.transform.localScale = new Vector3(tileScale, .1f, tileScale);
+				tileObj.transform.localScale = new Vector3(tileScale, Tile.HeightScale, tileScale);
 				tileObj.transform.localPosition = Vector3.zero;
 
 				AddDeco(swatch.prefab1, tileObj, t);
@@ -356,8 +356,15 @@ public class MapBuilder : SceneSingleton<MapBuilder>
 		return levelConfiguration;
 	}
 
-	static void SetTileEdges(TileGrid grid) {
-		foreach (Tile tile in grid.tiles) {
+	static void SetTileEdges(TileGrid grid)
+	{
+		bool IsLand(int x, int y)
+		{
+			return Tile.IsLand(grid.GetTile(x, y));
+		}
+
+		foreach (Tile tile in grid.tiles)
+		{
 			int x = tile.x;
 			int y = tile.y;
 			Tile north = grid.GetTile(x, y + 1);
@@ -366,21 +373,14 @@ public class MapBuilder : SceneSingleton<MapBuilder>
 			Tile east = grid.GetTile(x + 1, y);
 			Vector4 exterior = Tile.FaceMask(north == null, south == null, west == null, east == null);
 
-			if (Tile.IsWater(tile)) {
-				bool landNorth = Tile.IsLand(north);
-				bool landSouth = Tile.IsLand(south);
-				bool landWest = Tile.IsLand(west);
-				bool landEast = Tile.IsLand(east);
-				tile.SetWaterFoam(
-					landNorth, landSouth, landWest, landEast,
-					!landNorth && !landEast && Tile.IsLand(grid.GetTile(x + 1, y + 1)),
-					!landNorth && !landWest && Tile.IsLand(grid.GetTile(x - 1, y + 1)),
-					!landSouth && !landEast && Tile.IsLand(grid.GetTile(x + 1, y - 1)),
-					!landSouth && !landWest && Tile.IsLand(grid.GetTile(x - 1, y - 1)),
-					exterior);
+			if (Tile.IsWater(tile))
+			{
+				tile.SetWaterFoam(x, y, IsLand, exterior);
 				tile.SetSkirt(exterior, Vector4.zero);
 				WaterTileEdges.Apply(tile, exterior);
-			} else {
+			}
+			else
+			{
 				Vector4 banks = Tile.FaceMask(Tile.IsWater(north), Tile.IsWater(south), Tile.IsWater(west), Tile.IsWater(east));
 				WaterTileEdges.Apply(tile, banks);
 				tile.SetSkirt(exterior, banks);

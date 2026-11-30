@@ -198,6 +198,50 @@ public class LevelEditorManager : SceneSingleton<LevelEditorManager>
 		}
 
 		emptyTile.ChangeToTile(currentSwatch, true);
+		RefreshWaterAround(emptyTile);
+	}
+
+	internal void RefreshWaterAround(EmptyTile tile)
+	{
+		for (int y = tile.y - 1; y <= tile.y + 1; y++)
+		{
+			for (int x = tile.x - 1; x <= tile.x + 1; x++)
+			{
+				RefreshWaterAt(GetTile(x, y));
+			}
+		}
+	}
+
+	internal void RefreshWater()
+	{
+		foreach (GameObject tile in tiles)
+		{
+			RefreshWaterAt(tile.GetComponent<EmptyTile>());
+		}
+	}
+
+	void RefreshWaterAt(EmptyTile tile)
+	{
+		if (tile != null && tile.waterPreviewTile != null)
+		{
+			tile.waterPreviewTile.SetWaterFoam(tile.x, tile.y, IsLand);
+		}
+	}
+
+	bool IsLand(int x, int y)
+	{
+		EmptyTile tile = GetTile(x, y);
+		return tile != null && tile.swatch != null && tile.swatch.prefab0 != null && tile.waterPreviewTile == null;
+	}
+
+	EmptyTile GetTile(int x, int y)
+	{
+		if (x < 0 || x >= mapWidth || y < 0 || y >= mapHeight)
+		{
+			return null;
+		}
+
+		return tiles[x + y * mapWidth].GetComponent<EmptyTile>();
 	}
 
 	public void SwatchesClicked()

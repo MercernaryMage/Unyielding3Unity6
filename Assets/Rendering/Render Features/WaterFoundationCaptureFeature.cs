@@ -5,7 +5,8 @@ using UnityEngine.Rendering;
 using UnityEngine.Rendering.RenderGraphModule;
 using UnityEngine.Rendering.Universal;
 
-public class WaterFoundationCaptureFeature : ScriptableRendererFeature {
+public class WaterFoundationCaptureFeature : ScriptableRendererFeature
+{
 	public const uint FoundationRenderingLayer = 1u << 1;
 
 	const string colorTextureName = "_WaterFoundationColorTexture";
@@ -13,12 +14,15 @@ public class WaterFoundationCaptureFeature : ScriptableRendererFeature {
 	static readonly int foundationColorTextureId = Shader.PropertyToID(colorTextureName);
 	static readonly int foundationDepthTextureId = Shader.PropertyToID(depthTextureName);
 
-	class WaterFoundationCapturePass : ScriptableRenderPass {
-		class PassData {
+	class WaterFoundationCapturePass : ScriptableRenderPass
+	{
+		class PassData
+		{
 			public RendererListHandle rendererList;
 		}
 
-		readonly List<ShaderTagId> shaderTags = new() {
+		readonly List<ShaderTagId> shaderTags = new()
+		{
 			new("UniversalForwardOnly"),
 			new("UniversalForward"),
 			new("SRPDefaultUnlit"),
@@ -27,13 +31,15 @@ public class WaterFoundationCaptureFeature : ScriptableRendererFeature {
 
 		readonly Material depthMaterial;
 
-		public WaterFoundationCapturePass(Material depthMaterial) {
+		public WaterFoundationCapturePass(Material depthMaterial)
+		{
 			this.depthMaterial = depthMaterial;
 			renderPassEvent = RenderPassEvent.BeforeRenderingTransparents;
 		}
 
 		void CreateRendererLists(RenderGraph renderGraph, ContextContainer frameData,
-			out RendererListHandle depthList, out RendererListHandle colorList) {
+			out RendererListHandle depthList, out RendererListHandle colorList)
+		{
 			UniversalRenderingData renderingData = frameData.Get<UniversalRenderingData>();
 			DrawingSettings drawingSettings = RenderingUtils.CreateDrawingSettings(shaderTags, renderingData,
 				frameData.Get<UniversalCameraData>(), frameData.Get<UniversalLightData>(), SortingCriteria.CommonTransparent);
@@ -47,7 +53,8 @@ public class WaterFoundationCaptureFeature : ScriptableRendererFeature {
 			colorList = renderGraph.CreateRendererList(new RendererListParams(renderingData.cullResults, drawingSettings, filtering));
 		}
 
-		public override void RecordRenderGraph(RenderGraph renderGraph, ContextContainer frameData) {
+		public override void RecordRenderGraph(RenderGraph renderGraph, ContextContainer frameData)
+		{
 			RenderTextureDescriptor descriptor = frameData.Get<UniversalCameraData>().cameraTargetDescriptor;
 			descriptor.msaaSamples = 1;
 			RenderTextureDescriptor colorDescriptor = descriptor;
@@ -65,18 +72,21 @@ public class WaterFoundationCaptureFeature : ScriptableRendererFeature {
 			CreateRendererLists(renderGraph, frameData, out var depthRendererList, out var colorRendererList);
 			using (IRasterRenderGraphBuilder builder = renderGraph.AddRasterRenderPass<PassData>(
 				"Water Foundation Depth",
-				out PassData passData)) {
+				out PassData passData))
+			{
 				passData.rendererList = depthRendererList;
 				builder.UseRendererList(depthRendererList);
 				builder.SetRenderAttachmentDepth(depthTexture, AccessFlags.Write);
-				builder.SetRenderFunc(static (PassData data, RasterGraphContext context) => {
+				builder.SetRenderFunc(static (PassData data, RasterGraphContext context) =>
+				{
 					context.cmd.DrawRendererList(data.rendererList);
 				});
 			}
 
 			using (IRasterRenderGraphBuilder builder = renderGraph.AddRasterRenderPass<PassData>(
 				"Water Foundation Color",
-				out PassData passData)) {
+				out PassData passData))
+			{
 				passData.rendererList = colorRendererList;
 				builder.UseRendererList(colorRendererList);
 				builder.UseAllGlobalTextures(true);
@@ -84,7 +94,8 @@ public class WaterFoundationCaptureFeature : ScriptableRendererFeature {
 				builder.SetRenderAttachmentDepth(depthTexture, AccessFlags.Read);
 				builder.SetGlobalTextureAfterPass(colorTexture, foundationColorTextureId);
 				builder.SetGlobalTextureAfterPass(depthTexture, foundationDepthTextureId);
-				builder.SetRenderFunc(static (PassData data, RasterGraphContext context) => {
+				builder.SetRenderFunc(static (PassData data, RasterGraphContext context) =>
+				{
 					context.cmd.ClearRenderTarget(RTClearFlags.Color, Color.clear, 1, 0);
 					context.cmd.DrawRendererList(data.rendererList);
 				});
@@ -96,7 +107,8 @@ public class WaterFoundationCaptureFeature : ScriptableRendererFeature {
 	WaterFoundationCapturePass capturePass;
 	[SerializeField] Shader depthShader;
 
-	public override void Create() {
+	public override void Create()
+	{
 		Shader captureDepthShader = depthShader != null ? depthShader : Shader.Find("Hidden/Water/FoundationDepth");
 		if (capturePass != null && depthMaterial != null && depthMaterial.shader == captureDepthShader) return;
 
@@ -105,7 +117,8 @@ public class WaterFoundationCaptureFeature : ScriptableRendererFeature {
 		capturePass = depthMaterial != null ? new WaterFoundationCapturePass(depthMaterial) : null;
 	}
 
-	public override void AddRenderPasses(ScriptableRenderer renderer, ref RenderingData renderingData) {
+	public override void AddRenderPasses(ScriptableRenderer renderer, ref RenderingData renderingData)
+	{
 		if (capturePass == null) return;
 		CameraType cameraType = renderingData.cameraData.cameraType;
 		if (cameraType == CameraType.Preview || cameraType == CameraType.Reflection) return;
@@ -114,7 +127,8 @@ public class WaterFoundationCaptureFeature : ScriptableRendererFeature {
 		renderer.EnqueuePass(capturePass);
 	}
 
-	protected override void Dispose(bool disposing) {
+	protected override void Dispose(bool disposing)
+	{
 		CoreUtils.Destroy(depthMaterial);
 		depthMaterial = null;
 		capturePass = null;

@@ -4,7 +4,8 @@ using UnityEngine.Rendering.Universal;
 
 [DisallowMultipleComponent]
 [RequireComponent(typeof(Camera))]
-public class WaterPlanarReflection : MonoBehaviour {
+public class WaterPlanarReflection : MonoBehaviour
+{
 	const float clipPlaneOffset = 0.025f;
 	const float renderScale = 0.5f;
 	const int maximumTextureSize = 1024;
@@ -22,46 +23,63 @@ public class WaterPlanarReflection : MonoBehaviour {
 	RenderTexture reflectionTexture;
 	UniversalRenderPipeline.SingleCameraRequest renderRequest;
 	float waterHeight;
-	bool hasWaterSurface;
+	int waterSurfaceCount;
 
-	public static void RegisterSurface(Renderer waterRenderer) {
-		if (waterRenderer == null) return;
+	internal static WaterPlanarReflection RegisterSurface(Renderer waterRenderer)
+	{
+		if (waterRenderer == null) return null;
 
 		Camera mainCamera = Camera.main;
-		if (mainCamera == null) return;
+		if (mainCamera == null) return null;
 
 		if (!mainCamera.TryGetComponent(out WaterPlanarReflection reflection))
 			reflection = mainCamera.gameObject.AddComponent<WaterPlanarReflection>();
 
-		if (!reflection.hasWaterSurface) {
+		if (reflection.waterSurfaceCount++ == 0)
+		{
 			reflection.waterHeight = waterRenderer.bounds.center.y;
-			reflection.hasWaterSurface = true;
+		}
+		return reflection;
+	}
+
+	internal void UnregisterSurface()
+	{
+		waterSurfaceCount--;
+		if (waterSurfaceCount == 0)
+		{
+			ReleaseReflectionTexture();
 		}
 	}
 
-	void Awake() {
+	void Awake()
+	{
 		sourceCamera = GetComponent<Camera>();
 		renderRequest = new UniversalRenderPipeline.SingleCameraRequest();
 	}
 
-	void OnEnable() {
+	void OnEnable()
+	{
 		RenderPipelineManager.beginCameraRendering += BeginCameraRendering;
 	}
 
-	void OnDisable() {
+	void OnDisable()
+	{
 		RenderPipelineManager.beginCameraRendering -= BeginCameraRendering;
 		ReleaseReflectionTexture();
-		if (reflectionCamera != null) {
+		if (reflectionCamera != null)
+		{
 			CoreUtils.Destroy(reflectionCamera.gameObject);
 			reflectionCamera = null;
 		}
 	}
 
-	void BeginCameraRendering(ScriptableRenderContext context, Camera camera) {
-		if (!hasWaterSurface || camera != sourceCamera || !sourceCamera.isActiveAndEnabled) return;
+	void BeginCameraRendering(ScriptableRenderContext context, Camera camera)
+	{
+		if (waterSurfaceCount == 0 || camera != sourceCamera || !sourceCamera.isActiveAndEnabled) return;
 
 		EnsureReflectionCamera();
-		if (!EnsureReflectionTexture()) {
+		if (!EnsureReflectionTexture())
+		{
 			Shader.SetGlobalFloat(reflectionAvailableId, 0);
 			return;
 		}
@@ -69,7 +87,8 @@ public class WaterPlanarReflection : MonoBehaviour {
 		RenderReflection();
 	}
 
-	void EnsureReflectionCamera() {
+	void EnsureReflectionCamera()
+	{
 		if (reflectionCamera != null) return;
 
 		GameObject reflectionObject = new("Water Planar Reflection Camera");
@@ -85,20 +104,24 @@ public class WaterPlanarReflection : MonoBehaviour {
 		cameraData.requiresDepthOption = CameraOverrideOption.Off;
 	}
 
-	static int ReflectionTextureSize(int pixels) {
+	static int ReflectionTextureSize(int pixels)
+	{
 		return Mathf.Clamp(Mathf.RoundToInt(pixels * renderScale), minimumTextureSize, maximumTextureSize);
 	}
 
-	bool EnsureReflectionTexture() {
+	bool EnsureReflectionTexture()
+	{
 		int width = ReflectionTextureSize(sourceCamera.pixelWidth);
 		int height = ReflectionTextureSize(sourceCamera.pixelHeight);
 		RenderTextureFormat format = sourceCamera.allowHDR && SystemInfo.SupportsRenderTextureFormat(RenderTextureFormat.ARGBHalf)
 			? RenderTextureFormat.ARGBHalf : RenderTextureFormat.ARGB32;
 
 		if (reflectionTexture == null || reflectionTexture.width != width ||
-			reflectionTexture.height != height || reflectionTexture.format != format) {
+			reflectionTexture.height != height || reflectionTexture.format != format)
+		{
 			ReleaseReflectionTexture();
-			reflectionTexture = new RenderTexture(width, height, 16, format) {
+			reflectionTexture = new RenderTexture(width, height, 16, format)
+			{
 				name = "Water Planar Reflection",
 				filterMode = FilterMode.Bilinear,
 				useMipMap = false,
@@ -111,7 +134,8 @@ public class WaterPlanarReflection : MonoBehaviour {
 		return reflectionTexture.IsCreated() || reflectionTexture.Create();
 	}
 
-	void ConfigureReflectionCamera() {
+	void ConfigureReflectionCamera()
+	{
 		reflectionCamera.CopyFrom(sourceCamera);
 		// Alpha marks reflected scenery. Empty pixels get sky from the water shader.
 		reflectionCamera.clearFlags = CameraClearFlags.SolidColor;
@@ -136,26 +160,32 @@ public class WaterPlanarReflection : MonoBehaviour {
 		reflectionCamera.projectionMatrix = sourceCamera.CalculateObliqueMatrix(clipPlane);
 	}
 
-	static Vector4 WaterClipPlane(Matrix4x4 worldToCamera, float height) {
+	static Vector4 WaterClipPlane(Matrix4x4 worldToCamera, float height)
+	{
 		Vector3 point = worldToCamera.MultiplyPoint(new Vector3(0, height, 0));
 		Vector3 normal = worldToCamera.MultiplyVector(Vector3.up).normalized;
 		return new Vector4(normal.x, normal.y, normal.z, -Vector3.Dot(point, normal));
 	}
 
-	void RenderReflection() {
+	void RenderReflection()
+	{
 		bool previousInvertCulling = GL.invertCulling;
 		bool rendered = false;
 		Shader.SetGlobalFloat(reflectionRenderingId, 1);
 		Shader.SetGlobalFloat(reflectionAvailableId, 0);
 		GL.invertCulling = !previousInvertCulling;
 
-		try {
+		try
+		{
 			renderRequest.destination = reflectionTexture;
-			if (RenderPipeline.SupportsRenderRequest(reflectionCamera, renderRequest)) {
+			if (RenderPipeline.SupportsRenderRequest(reflectionCamera, renderRequest))
+			{
 				RenderPipeline.SubmitRenderRequest(reflectionCamera, renderRequest);
 				rendered = true;
 			}
-		} finally {
+		}
+		finally
+		{
 			GL.invertCulling = previousInvertCulling;
 			Shader.SetGlobalFloat(reflectionRenderingId, 0);
 		}
@@ -169,13 +199,15 @@ public class WaterPlanarReflection : MonoBehaviour {
 		Shader.SetGlobalFloat(reflectionAvailableId, rendered ? 1 : 0);
 	}
 
-	void ReleaseReflectionTexture() {
+	void ReleaseReflectionTexture()
+	{
 		if (reflectionTexture == null) return;
 
 		if (reflectionCamera != null && reflectionCamera.targetTexture == reflectionTexture)
 			reflectionCamera.targetTexture = null;
 		renderRequest.destination = null;
-		if (Shader.GetGlobalTexture(reflectionTextureId) == reflectionTexture) {
+		if (Shader.GetGlobalTexture(reflectionTextureId) == reflectionTexture)
+		{
 			Shader.SetGlobalFloat(reflectionAvailableId, 0);
 			Shader.SetGlobalTexture(reflectionTextureId, null);
 		}
@@ -187,4 +219,6 @@ public class WaterPlanarReflection : MonoBehaviour {
 }
 
 [DisallowMultipleComponent]
-public class WaterPlanarReflectionCamera : MonoBehaviour { }
+public class WaterPlanarReflectionCamera : MonoBehaviour
+{
+}

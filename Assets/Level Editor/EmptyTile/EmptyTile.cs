@@ -12,6 +12,7 @@ public class EmptyTile : MonoBehaviour
 	public int playerIndex = -1;
 	public string mosnterName;
 	public Direction direction;
+	internal Tile waterPreviewTile;
 
 	public void ChangeToTile(SwatchScriptableObject newSwatch, bool newTile)
 	{
@@ -22,7 +23,8 @@ public class EmptyTile : MonoBehaviour
 		}
 		currentTileObjects.Clear();
 		swatch = newSwatch;
-		AddObject(swatch.prefab0);
+		GameObject surface = AddObject(swatch.prefab0);
+		AlignWaterPreview(surface);
 		AddObject(swatch.prefab1);
 		AddObject(swatch.prefab2);
 
@@ -39,11 +41,32 @@ public class EmptyTile : MonoBehaviour
 		}
 	}
 
-	void AddObject(GameObject obj)
+	void AlignWaterPreview(GameObject surface)
+	{
+		waterPreviewTile = null;
+		if (surface == null || !surface.TryGetComponent(out Tile tile))
+		{
+			return;
+		}
+
+		MeshRenderer water = tile.GetWaterRenderer();
+		if (water == null)
+		{
+			return;
+		}
+
+		waterPreviewTile = tile;
+		Vector3 position = water.transform.position;
+		float tileHeight = transform.position.y;
+		position.y = tileHeight + (position.y - tileHeight) * Tile.HeightScale / transform.lossyScale.y;
+		water.transform.position = position;
+	}
+
+	GameObject AddObject(GameObject obj)
 	{
 		if (obj == null)
 		{
-			return;
+			return null;
 		}
 		GameObject newObj = Instantiate(obj);
 		newObj.transform.SetParent(transform);
@@ -54,5 +77,6 @@ public class EmptyTile : MonoBehaviour
 			tile.enabled = false;
 		}
 		currentTileObjects.Add(newObj);
+		return newObj;
 	}
 }
