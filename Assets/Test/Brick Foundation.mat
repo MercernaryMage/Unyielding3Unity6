@@ -127,8 +127,9 @@ Material:
     - _South: 1
     - _SpecularHighlights: 1
     - _SrcBlend: 1
+    - _SubmergedBankProjection: 0
     - _Surface: 0
-    - _TextureDensity: 0.125
+    - _TextureDensity: 0.3
     - _West: 1
     - _WorkflowMode: 1
     - _ZWrite: 1
