@@ -106,6 +106,13 @@ WaterfallLayers WaterfallFlow(float2 lipXZ, float downstream, float cornerDistan
 	return flow;
 }
 
+// Both the falling sheet and its spray use the same signed axes at a corner.
+float4 WaterfallExitAxes(float2 signs, float xFace) {
+	float2 exitX = TransformObjectToWorldDir(float3(1, 0, 0)).xz * signs.x;
+	float2 exitZ = TransformObjectToWorldDir(float3(0, 0, 1)).xz * signs.y;
+	return xFace > 0.5 ? float4(exitX, exitZ) : float4(exitZ, exitX);
+}
+
 float2 WaterfallDirection(float2 outward, float2 nextOutward, float cornerDistance) {
 	return normalize(outward + nextOutward * (1.0 - smoothstep(0.0, WaterfallCornerWidth, cornerDistance)));
 }

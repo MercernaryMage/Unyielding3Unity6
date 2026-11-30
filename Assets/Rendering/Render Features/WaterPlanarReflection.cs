@@ -85,18 +85,13 @@ public class WaterPlanarReflection : MonoBehaviour {
 		cameraData.requiresDepthOption = CameraOverrideOption.Off;
 	}
 
-	bool EnsureReflectionTexture() {
-		int width = Mathf.Clamp(
-			Mathf.RoundToInt(sourceCamera.pixelWidth * renderScale),
-			minimumTextureSize,
-			maximumTextureSize
-		);
-		int height = Mathf.Clamp(
-			Mathf.RoundToInt(sourceCamera.pixelHeight * renderScale),
-			minimumTextureSize,
-			maximumTextureSize
-		);
+	static int ReflectionTextureSize(int pixels) {
+		return Mathf.Clamp(Mathf.RoundToInt(pixels * renderScale), minimumTextureSize, maximumTextureSize);
+	}
 
+	bool EnsureReflectionTexture() {
+		int width = ReflectionTextureSize(sourceCamera.pixelWidth);
+		int height = ReflectionTextureSize(sourceCamera.pixelHeight);
 		RenderTextureFormat format = sourceCamera.allowHDR && SystemInfo.SupportsRenderTextureFormat(RenderTextureFormat.ARGBHalf)
 			? RenderTextureFormat.ARGBHalf : RenderTextureFormat.ARGB32;
 
@@ -134,16 +129,17 @@ public class WaterPlanarReflection : MonoBehaviour {
 		reflectionMatrix.m11 = -1;
 		reflectionMatrix.m13 = 2 * waterHeight;
 		Vector3 reflectedPosition = reflectionMatrix.MultiplyPoint(sourceCamera.transform.position);
-		reflectionCamera.transform.position = reflectedPosition;
-		reflectionCamera.transform.rotation = sourceCamera.transform.rotation;
+		reflectionCamera.transform.SetPositionAndRotation(reflectedPosition, sourceCamera.transform.rotation);
 		reflectionCamera.worldToCameraMatrix = sourceCamera.worldToCameraMatrix * reflectionMatrix;
 
-		Vector4 clipPlane = CameraSpacePlane(
-			reflectionCamera.worldToCameraMatrix,
-			new Vector3(0, waterHeight + clipPlaneOffset, 0),
-			Vector3.up
-		);
+		Vector4 clipPlane = WaterClipPlane(reflectionCamera.worldToCameraMatrix, waterHeight + clipPlaneOffset);
 		reflectionCamera.projectionMatrix = sourceCamera.CalculateObliqueMatrix(clipPlane);
+	}
+
+	static Vector4 WaterClipPlane(Matrix4x4 worldToCamera, float height) {
+		Vector3 point = worldToCamera.MultiplyPoint(new Vector3(0, height, 0));
+		Vector3 normal = worldToCamera.MultiplyVector(Vector3.up).normalized;
+		return new Vector4(normal.x, normal.y, normal.z, -Vector3.Dot(point, normal));
 	}
 
 	void RenderReflection() {
@@ -164,38 +160,13 @@ public class WaterPlanarReflection : MonoBehaviour {
 			Shader.SetGlobalFloat(reflectionRenderingId, 0);
 		}
 
-		Matrix4x4 gpuProjection = GL.GetGPUProjectionMatrix(
-			reflectionCamera.projectionMatrix,
-			true
-		);
+		Matrix4x4 gpuProjection = GL.GetGPUProjectionMatrix(reflectionCamera.projectionMatrix, true);
+		int width = reflectionTexture.width;
+		int height = reflectionTexture.height;
 		Shader.SetGlobalTexture(reflectionTextureId, reflectionTexture);
-		Shader.SetGlobalVector(
-			reflectionTextureTexelSizeId,
-			new Vector4(
-				1.0f / reflectionTexture.width,
-				1.0f / reflectionTexture.height,
-				reflectionTexture.width,
-				reflectionTexture.height)
-			);
-		Shader.SetGlobalMatrix(
-			reflectionViewProjectionId,
-			gpuProjection * reflectionCamera.worldToCameraMatrix
-		);
+		Shader.SetGlobalVector(reflectionTextureTexelSizeId, new Vector4(1f / width, 1f / height, width, height));
+		Shader.SetGlobalMatrix(reflectionViewProjectionId, gpuProjection * reflectionCamera.worldToCameraMatrix);
 		Shader.SetGlobalFloat(reflectionAvailableId, rendered ? 1 : 0);
-	}
-
-	static Vector4 CameraSpacePlane(
-		Matrix4x4 worldToCameraMatrix,
-		Vector3 position,
-		Vector3 normal) {
-		Vector3 cameraPosition = worldToCameraMatrix.MultiplyPoint(position);
-		Vector3 cameraNormal = worldToCameraMatrix.MultiplyVector(normal).normalized;
-		return new Vector4(
-			cameraNormal.x,
-			cameraNormal.y,
-			cameraNormal.z,
-			-Vector3.Dot(cameraPosition, cameraNormal)
-		);
 	}
 
 	void ReleaseReflectionTexture() {

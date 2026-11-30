@@ -4,7 +4,7 @@
 half4 WaterfallRollingSpray(float2 lipXZ, float acrossLip, float time) {
 	float phase;
 	float along = CurtainAlongLip(lipXZ, phase);
-	float across = acrossLip - 0.32;
+	float across = acrossLip - SprayLip;
 	float release = CurtainBroadSweep(along, across * 0.28 - CurtainSpeed * time);
 
 	// Broad folds slide along the lip while their surface turns outward into the fall.

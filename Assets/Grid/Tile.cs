@@ -224,6 +224,10 @@ public class Tile : MonoBehaviour
 		}
 	}
 
+	internal static bool IsLand(Tile tile) => tile != null && !tile.tileScriptableObject.empty;
+
+	internal static bool IsWater(Tile tile) => tile != null && tile.tileScriptableObject.empty;
+
 	internal static Vector4 FaceMask(bool north, bool south, bool west, bool east) {
 		return new Vector4(north ? 1 : 0, south ? 1 : 0, west ? 1 : 0, east ? 1 : 0);
 	}

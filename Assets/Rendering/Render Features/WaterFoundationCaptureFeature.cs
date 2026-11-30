@@ -8,8 +8,10 @@ using UnityEngine.Rendering.Universal;
 public class WaterFoundationCaptureFeature : ScriptableRendererFeature {
 	public const uint FoundationRenderingLayer = 1u << 1;
 
-	static readonly int foundationColorTextureId = Shader.PropertyToID("_WaterFoundationColorTexture");
-	static readonly int foundationDepthTextureId = Shader.PropertyToID("_WaterFoundationDepthTexture");
+	const string colorTextureName = "_WaterFoundationColorTexture";
+	const string depthTextureName = "_WaterFoundationDepthTexture";
+	static readonly int foundationColorTextureId = Shader.PropertyToID(colorTextureName);
+	static readonly int foundationDepthTextureId = Shader.PropertyToID(depthTextureName);
 
 	class WaterFoundationCapturePass : ScriptableRenderPass {
 		class PassData {
@@ -30,64 +32,37 @@ public class WaterFoundationCaptureFeature : ScriptableRendererFeature {
 			renderPassEvent = RenderPassEvent.BeforeRenderingTransparents;
 		}
 
-		RendererListHandle CreateRendererList(
-			RenderGraph renderGraph,
-			ContextContainer frameData,
-			Material overrideMaterial) {
+		void CreateRendererLists(RenderGraph renderGraph, ContextContainer frameData,
+			out RendererListHandle depthList, out RendererListHandle colorList) {
 			UniversalRenderingData renderingData = frameData.Get<UniversalRenderingData>();
-			UniversalCameraData cameraData = frameData.Get<UniversalCameraData>();
-			UniversalLightData lightData = frameData.Get<UniversalLightData>();
-			DrawingSettings drawingSettings = RenderingUtils.CreateDrawingSettings(
-				shaderTags,
-				renderingData,
-				cameraData,
-				lightData,
-				SortingCriteria.CommonTransparent);
-			drawingSettings.overrideMaterial = overrideMaterial;
+			DrawingSettings drawingSettings = RenderingUtils.CreateDrawingSettings(shaderTags, renderingData,
+				frameData.Get<UniversalCameraData>(), frameData.Get<UniversalLightData>(), SortingCriteria.CommonTransparent);
+			FilteringSettings filtering = new(RenderQueueRange.transparent, -1, FoundationRenderingLayer);
+
+			// Capture depth and color from the same faces, in the same draw order.
+			drawingSettings.overrideMaterial = depthMaterial;
 			drawingSettings.overrideMaterialPassIndex = 0;
-			FilteringSettings filteringSettings = new FilteringSettings(
-				RenderQueueRange.transparent,
-				-1,
-				FoundationRenderingLayer);
-			RendererListParams rendererListParams = new RendererListParams(
-				renderingData.cullResults,
-				drawingSettings,
-				filteringSettings);
-			return renderGraph.CreateRendererList(rendererListParams);
+			depthList = renderGraph.CreateRendererList(new RendererListParams(renderingData.cullResults, drawingSettings, filtering));
+			drawingSettings.overrideMaterial = null;
+			colorList = renderGraph.CreateRendererList(new RendererListParams(renderingData.cullResults, drawingSettings, filtering));
 		}
 
 		public override void RecordRenderGraph(RenderGraph renderGraph, ContextContainer frameData) {
-			UniversalCameraData cameraData = frameData.Get<UniversalCameraData>();
-			RenderTextureDescriptor colorDescriptor = cameraData.cameraTargetDescriptor;
-			colorDescriptor.msaaSamples = 1;
-			colorDescriptor.depthBufferBits = 0;
+			RenderTextureDescriptor descriptor = frameData.Get<UniversalCameraData>().cameraTargetDescriptor;
+			descriptor.msaaSamples = 1;
+			RenderTextureDescriptor colorDescriptor = descriptor;
 			colorDescriptor.graphicsFormat = GraphicsFormat.R16G16B16A16_SFloat;
 			colorDescriptor.depthStencilFormat = GraphicsFormat.None;
-			RenderTextureDescriptor depthDescriptor = cameraData.cameraTargetDescriptor;
-			depthDescriptor.msaaSamples = 1;
+			RenderTextureDescriptor depthDescriptor = descriptor;
 			depthDescriptor.graphicsFormat = GraphicsFormat.None;
 			depthDescriptor.depthStencilFormat = GraphicsFormat.D32_SFloat;
 
-			TextureHandle colorTexture = UniversalRenderer.CreateRenderGraphTexture(
-				renderGraph,
-				colorDescriptor,
-				"_WaterFoundationColorTexture",
-				true,
-				FilterMode.Bilinear
-			);
-			TextureHandle depthTexture = UniversalRenderer.CreateRenderGraphTexture(
-				renderGraph,
-				depthDescriptor,
-				"_WaterFoundationDepthTexture",
-				true,
-				FilterMode.Point
-			);
+			TextureHandle colorTexture = UniversalRenderer.CreateRenderGraphTexture(renderGraph, colorDescriptor,
+				colorTextureName, true, FilterMode.Bilinear);
+			TextureHandle depthTexture = UniversalRenderer.CreateRenderGraphTexture(renderGraph, depthDescriptor,
+				depthTextureName, true, FilterMode.Point);
 
-			RendererListHandle depthRendererList = CreateRendererList(
-				renderGraph,
-				frameData,
-				depthMaterial
-			);
+			CreateRendererLists(renderGraph, frameData, out var depthRendererList, out var colorRendererList);
 			using (IRasterRenderGraphBuilder builder = renderGraph.AddRasterRenderPass<PassData>(
 				"Water Foundation Depth",
 				out PassData passData)) {
@@ -99,10 +74,6 @@ public class WaterFoundationCaptureFeature : ScriptableRendererFeature {
 				});
 			}
 
-			RendererListHandle colorRendererList = CreateRendererList(
-				renderGraph,
-				frameData,
-				null);
 			using (IRasterRenderGraphBuilder builder = renderGraph.AddRasterRenderPass<PassData>(
 				"Water Foundation Color",
 				out PassData passData)) {
@@ -136,10 +107,9 @@ public class WaterFoundationCaptureFeature : ScriptableRendererFeature {
 
 	public override void AddRenderPasses(ScriptableRenderer renderer, ref RenderingData renderingData) {
 		if (capturePass == null) return;
-		if (renderingData.cameraData.camera.GetComponent<WaterPlanarReflectionCamera>() != null) return;
-
 		CameraType cameraType = renderingData.cameraData.cameraType;
 		if (cameraType == CameraType.Preview || cameraType == CameraType.Reflection) return;
+		if (renderingData.cameraData.camera.TryGetComponent<WaterPlanarReflectionCamera>(out _)) return;
 
 		renderer.EnqueuePass(capturePass);
 	}

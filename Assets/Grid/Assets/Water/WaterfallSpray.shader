@@ -36,6 +36,8 @@ Shader "Custom/Waterfall Spray" {
 				float4 _WaveDirection;
 			CBUFFER_END
 			float _WaterPlanarReflectionRendering;
+			// The spray ribbon spans -0.04 to +0.085 tile widths, with the lip 32% across.
+			static const float SprayLip = 0.32;
 			#include "WaterfallDroplets.hlsl"
 			#include "WaterfallRollingSpray.hlsl"
 
@@ -68,19 +70,16 @@ Shader "Custom/Waterfall Spray" {
 				bool isRibbon = input.side.w == 0.0;
 				float lipY = isRibbon ? input.positionOS.y : input.spray.z;
 				float3 lip = TransformObjectToWorld(float3(input.spray.x, lipY, input.spray.y));
-				float3 world = TransformObjectToWorld(input.positionOS);
-				output.lipXZ = GetAbsolutePositionWS(lip).xz;
-				output.acrossLip = input.spray.z;
-				float2 exitX = TransformObjectToWorldDir(float3(1, 0, 0)).xz * input.path.z;
-				float2 exitZ = TransformObjectToWorldDir(float3(0, 0, 1)).xz * input.path.w;
-				float2 outward = input.side.z > 0.5 ? WaterfallDirection(exitX, exitZ, input.path.y)
-					: WaterfallDirection(exitZ, exitX, input.path.y);
+				float3 world = lip;
+				float4 exits = WaterfallExitAxes(input.path.zw, input.side.z);
+				float2 outward = WaterfallDirection(exits.xy, exits.zw, input.path.y);
 				output.visibility = input.spray.w;
 				output.dropletMember = input.side.w;
 				if (isRibbon) {
-					world = WaterfallMistPosition(world, lip, outward, input.spray.w);
+					world = WaterfallMistPosition(TransformObjectToWorld(input.positionOS), lip, outward, input.spray.w);
+					output.lipXZ = GetAbsolutePositionWS(lip).xz;
+					output.acrossLip = input.spray.z;
 				} else {
-					world = lip;
 					// Old meshes can keep negative spray-card IDs through a Play Mode reload.
 					output.visibility *= input.side.w > 0.0 ? _DropletStrength : 0.0;
 					if (output.visibility > 0.0) {
@@ -95,20 +94,14 @@ Shader "Custom/Waterfall Spray" {
 				return output;
 			}
 
-			half4 frag(Varyings input) : SV_Target {
-				if (input.visibility <= 0.0 || _WaterPlanarReflectionRendering > 0.5) discard;
-				if (input.dropletMember > 0.0)
-					return WaterfallDropletColor(input.droplet.xy, input.visibility * _SprayColor.a, input.droplet.z);
-				float across = input.acrossLip;
-				float time = _Time.y;
-				// The ribbon extends 0.04 tile widths inboard and 0.085 outboard, placing the crown at 0.32.
-				float beyondLip = max(across - 0.32, 0.0);
+			half3 WaterfallMistColor(float2 lipXZ, float across, float time, out float density) {
+				float beyondLip = max(across - SprayLip, 0.0);
 				float2 wind = SafeDirection(_WaveDirection.xy);
-				float2 origin = input.lipXZ - wind * beyondLip * (0.40 + 1.05 * beyondLip);
+				float2 origin = lipXZ - wind * beyondLip * (0.40 + 1.05 * beyondLip);
 				float phase;
 				float along = CurtainAlongLip(origin, phase);
 				float release = CurtainBroadSweep(along, -CurtainSpeed * (time - 0.94 * beyondLip));
-				float rimOffset = abs(across - (0.32 + 0.035 * (release - 0.5)));
+				float rimOffset = abs(across - (SprayLip + 0.035 * (release - 0.5)));
 				float wetLip = (1.0 - smoothstep(0.015, 0.24, rimOffset)) * (0.18 + 0.22 * release);
 
 				float breeze = FallNoise((origin - wind * (0.19 * time)) * 1.85 + float2(26.1, -6.5));
@@ -125,9 +118,18 @@ Shader "Custom/Waterfall Spray" {
 				half3 wetColor = lerp(_SectionColor.rgb, _SkyHorizonColor.rgb, 0.48h);
 				wetColor = lerp(wetColor, _SprayColor.rgb, 0.12 + 0.20 * release);
 				half3 vaporColor = lerp(_SkyHorizonColor.rgb, _SprayColor.rgb, 0.62 + 0.23 * wisp);
-				float density = wetLip + vapor;
-				half3 mistColor = lerp(wetColor, vaporColor, vapor / max(density, 0.0001));
-				half4 roll = WaterfallRollingSpray(input.lipXZ, across, time);
+				density = wetLip + vapor;
+				return lerp(wetColor, vaporColor, vapor / max(density, 0.0001));
+			}
+
+			half4 frag(Varyings input) : SV_Target {
+				if (input.visibility <= 0.0 || _WaterPlanarReflectionRendering > 0.5) discard;
+				if (input.dropletMember > 0.0)
+					return WaterfallDropletColor(input.droplet.xy, input.visibility * _SprayColor.a, input.droplet.z);
+
+				float density;
+				half3 mistColor = WaterfallMistColor(input.lipXZ, input.acrossLip, _Time.y, density);
+				half4 roll = WaterfallRollingSpray(input.lipXZ, input.acrossLip, _Time.y);
 				float rollAlpha = roll.a * _FineSprayStrength;
 				float mistBehindRoll = saturate(density * _SprayStrength) * (1.0 - rollAlpha);
 				float alpha = rollAlpha + mistBehindRoll;

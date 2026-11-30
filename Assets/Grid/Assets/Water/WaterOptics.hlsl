@@ -1,9 +1,31 @@
 #ifndef UNYIELDING_WATER_OPTICS_INCLUDED
 #define UNYIELDING_WATER_OPTICS_INCLUDED
 
+TEXTURE2D_X(_WaterFoundationColorTexture);
+SAMPLER(sampler_WaterFoundationColorTexture);
+TEXTURE2D_X_FLOAT(_WaterFoundationDepthTexture);
+TEXTURE2D(_BedTexture);
+SAMPLER(sampler_BedTexture);
+
 half3 EvaluateDepthPalette(float depth) {
 	half3 shallows = lerp(_ShallowColor.rgb, _MidColor.rgb, smoothstep(0, 0.55, depth));
 	return lerp(shallows, _BaseColor.rgb, smoothstep(0.22, 1.0, depth));
+}
+
+struct ShoreShelf {
+	float bankPatch;
+	float width;
+	float depth;
+};
+
+ShoreShelf SampleShoreShelf(float2 waterPosition, float landDistance) {
+	ShoreShelf shelf;
+	shelf.bankPatch = smoothstep(0.22, 0.75,
+		0.7 * ValueNoise(waterPosition * 1.16 + 37.1) + 0.3 * ValueNoise(waterPosition * 3.45));
+	shelf.width = _ShoreShelfWidth * lerp(0.56, 1.28, shelf.bankPatch);
+	float shallows = (1.0 - smoothstep(0, shelf.width, landDistance)) * lerp(0.48, 1.0, shelf.bankPatch);
+	shelf.depth = 1.0 - shallows;
+	return shelf;
 }
 
 half3 SampleShallowBed(float2 position, float2 positionDx, float2 positionDy,
@@ -86,6 +108,33 @@ half3 SampleShallowBed(float2 position, float2 positionDx, float2 positionDy,
 	float dapple = smoothstep(0.46, 0.93, 0.61 * focus.x + 0.39 * focus.y)
 		* (1.0 - smoothstep(0.035, 0.12, footprint));
 	return bed + _CausticColor.rgb * (_CausticStrength * dapple) * (0.025 + bed * 0.55);
+}
+
+half3 CompositeShallowBed(half3 color, Varyings IN, ShoreShelf shelf, float landDistance, float openDistance,
+	float3 viewDirectionWS, float3 surfaceNormalWS) {
+	float clearPocket = smoothstep(0.64, 0.98, shelf.bankPatch);
+	float bedWidth = shelf.width * (1.0 + 0.34 * clearPocket);
+	float bedVisibility = (1.0 - smoothstep(0.04, bedWidth, landDistance))
+		* lerp(0.24, 0.54, shelf.bankPatch) * smoothstep(0.035, 0.30, openDistance);
+	float3 bottomRay = refract(-viewDirectionWS, surfaceNormalWS, 0.75);
+	float2 bedPosition = IN.waterPosition + bottomRay.xz / max(-bottomRay.y, 0.35)
+		* lerp(0.05, 0.30, shelf.depth);
+	// Derivatives remain valid across the boundary of the shallow-only work.
+	float2 bedDx = ddx(bedPosition);
+	float2 bedDy = ddy(bedPosition);
+	[branch] if (bedVisibility > 0) {
+		// The tip between two banks exposes gravel. A moss colony there
+		// would be cut into a sharp triangle by the tile geometry.
+		float2 toCorner = min(
+			IN.sideDistances.xz + 2.0 * (1.0 - float2(_FoamNorth, _FoamWest)),
+			IN.sideDistances.yw + 2.0 * (1.0 - float2(_FoamSouth, _FoamEast)));
+		float cornerSpace = smoothstep(0.006, 0.12, dot(toCorner, toCorner));
+		half3 bed = SampleShallowBed(bedPosition, bedDx, bedDy, landDistance, cornerSpace, clearPocket);
+		half sediment = smoothstep(0.012h, 0.15h, dot(bed, half3(0.24, 0.66, 0.10)));
+		half3 submergedBed = bed * half3(0.84, 0.94, 0.86) + _ShallowColor.rgb * lerp(0.31h, 0.60h, sediment);
+		color = lerp(color, submergedBed, bedVisibility);
+	}
+	return color;
 }
 
 float CausticPattern(float2 position) {

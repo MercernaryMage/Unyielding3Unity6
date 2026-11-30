@@ -2,6 +2,9 @@
 #define UNYIELDING_WATER_WAVES_INCLUDED
 #include "WaterWind.hlsl"
 
+TEXTURE2D(_SpecularPattern);
+SAMPLER(sampler_SpecularPattern);
+
 struct WaterSurface {
 	float3 displacement;
 	float3 tangentX;

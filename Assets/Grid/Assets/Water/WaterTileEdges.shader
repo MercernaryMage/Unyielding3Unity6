@@ -83,9 +83,7 @@ Shader "Custom/Water Tile Edges" {
 				output.flow = float4(lip.xz, input.path.xy);
 				output.shape = float4(input.flow.w, input.side.x, lip.y, input.side.w);
 				#if !defined(_WATERFALL_REAR)
-				float2 exitX = TransformObjectToWorldDir(float3(1, 0, 0)).xz * input.path.z;
-				float2 exitZ = TransformObjectToWorldDir(float3(0, 0, 1)).xz * input.path.w;
-				output.exits = input.side.z > 0.5 ? float4(exitX, exitZ) : float4(exitZ, exitX);
+				output.exits = WaterfallExitAxes(input.path.zw, input.side.z);
 				output.normalWS = TransformObjectToWorldNormal(input.normalOS);
 				output.viewWS = GetWorldSpaceViewDir(world);
 				// Sample at the original flat board face, behind the outward-curving sheet.
@@ -187,20 +185,23 @@ Shader "Custom/Water Tile Edges" {
 				float attachment = input.shape.y * smoothstep(0.20, 0.55, input.shape.x);
 				float alpha = attachment * coverage * fade * lerp(0.53, 0.86, thickness);
 
-				// Tilt the two flanks of each fold in opposite directions, including around an outside corner.
+				// Stretch the pond's fine ripples down the sheet to tilt the glint on each fold.
+				float2 rippleUV = float2(pattern.alongLip + 0.035 * pattern.folds, pattern.travel);
+				float2 rippleSlope = WindBandSlope(rippleUV, float2(20.0, 6.0)) * _SurfaceDetailStrength;
 				float2 across = CurtainLipGradient - outward * dot(CurtainLipGradient, outward);
-				float2 normalXZ = outward - across * (0.42 * swell.y + 0.10 * (pattern.folds - 0.5));
-				half3 normal = normalize(float3(normalXZ.x, 0.28 * swell.z, normalXZ.y));
+				float2 normalXZ = outward - across * (0.35 * swell.y + 0.10 * (pattern.folds - 0.5) + rippleSlope.x);
+				half3 normal = normalize(float3(normalXZ.x, 0.25 * swell.z + rippleSlope.y, normalXZ.y));
 				half3 view = normalize(input.viewWS);
 				half fresnel = pow(1.0h - saturate(dot(normal, view)), 3.0h);
 				half3 halfVector = SafeNormalize(view + light.direction);
 				half flank = dot(normal - float3(outward.x, 0.0, outward.y), halfVector);
-				half sheen = smoothstep(0.05h, 0.36h, flank) * (0.35h + 0.65h * pattern.broadSweep);
-				half3 tint = lerp(_SectionColor.rgb * 0.70, _FallingColor.rgb, 0.18 + 0.54 * swell.x);
+				half litFlank = smoothstep(0.035h, 0.34h, flank);
+				half sheen = litFlank * (0.35h + 0.65h * pattern.broadSweep);
+				half3 tint = lerp(_SectionColor.rgb * 0.70, _FallingColor.rgb, 0.25 + 0.40 * swell.x);
 				half3 color = lerp(tint, _SkyHorizonColor.rgb, 0.04h + 0.18h * fresnel);
-				// Short highlights carried over the lip catch on the moving folds.
 				float streak = pattern.filaments * pattern.filaments * (0.42 + 0.58 * swell.x);
-				color += light.color * (sheen * 0.20h + streak * half3(0.15, 0.31, 0.36));
+				streak *= lerp(0.55h, 1.0h, litFlank);
+				color += light.color * (sheen * 0.18h + streak * half3(0.15, 0.31, 0.36));
 				return half4(color, alpha);
 			}
 

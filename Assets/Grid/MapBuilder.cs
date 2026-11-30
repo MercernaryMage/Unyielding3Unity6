@@ -356,14 +356,6 @@ public class MapBuilder : SceneSingleton<MapBuilder>
 		return levelConfiguration;
 	}
 
-	static bool IsLand(Tile tile) {
-		return tile != null && !tile.tileScriptableObject.empty;
-	}
-
-	static bool IsWater(Tile tile) {
-		return tile != null && tile.tileScriptableObject.empty;
-	}
-
 	static void SetTileEdges(TileGrid grid) {
 		foreach (Tile tile in grid.tiles) {
 			int x = tile.x;
@@ -374,22 +366,22 @@ public class MapBuilder : SceneSingleton<MapBuilder>
 			Tile east = grid.GetTile(x + 1, y);
 			Vector4 exterior = Tile.FaceMask(north == null, south == null, west == null, east == null);
 
-			if (IsWater(tile)) {
-				bool landNorth = IsLand(north);
-				bool landSouth = IsLand(south);
-				bool landWest = IsLand(west);
-				bool landEast = IsLand(east);
+			if (Tile.IsWater(tile)) {
+				bool landNorth = Tile.IsLand(north);
+				bool landSouth = Tile.IsLand(south);
+				bool landWest = Tile.IsLand(west);
+				bool landEast = Tile.IsLand(east);
 				tile.SetWaterFoam(
 					landNorth, landSouth, landWest, landEast,
-					!landNorth && !landEast && IsLand(grid.GetTile(x + 1, y + 1)),
-					!landNorth && !landWest && IsLand(grid.GetTile(x - 1, y + 1)),
-					!landSouth && !landEast && IsLand(grid.GetTile(x + 1, y - 1)),
-					!landSouth && !landWest && IsLand(grid.GetTile(x - 1, y - 1)),
+					!landNorth && !landEast && Tile.IsLand(grid.GetTile(x + 1, y + 1)),
+					!landNorth && !landWest && Tile.IsLand(grid.GetTile(x - 1, y + 1)),
+					!landSouth && !landEast && Tile.IsLand(grid.GetTile(x + 1, y - 1)),
+					!landSouth && !landWest && Tile.IsLand(grid.GetTile(x - 1, y - 1)),
 					exterior);
 				tile.SetSkirt(exterior, Vector4.zero);
 				WaterTileEdges.Apply(tile, exterior);
 			} else {
-				Vector4 banks = Tile.FaceMask(IsWater(north), IsWater(south), IsWater(west), IsWater(east));
+				Vector4 banks = Tile.FaceMask(Tile.IsWater(north), Tile.IsWater(south), Tile.IsWater(west), Tile.IsWater(east));
 				WaterTileEdges.Apply(tile, banks);
 				tile.SetSkirt(exterior, banks);
 			}

@@ -51,6 +51,10 @@ float4 CornerDistanceSquared(float4 sides) {
 	return sides.xxyy * sides.xxyy + sides.wzwz * sides.wzwz;
 }
 
+float DistanceToNearestTileCorner(float4 sides) {
+	return length(float2(min(sides.x, sides.y), min(sides.z, sides.w)));
+}
+
 float DistanceToLand(float4 sides) {
 	float4 edges, corners;
 	LandMasks(edges, corners);
@@ -81,9 +85,8 @@ float ShoreWindExposure(float4 sides, float landDistance) {
 	float weights = dot(edgeWeight + cornerWeight, float4(1, 1, 1, 1));
 	float facing = (dot(edgeFacing, edgeWeight) + dot(cornerFacing, cornerWeight))
 		/ max(weights, 0.001);
-	float vertexDistance = length(float2(min(sides.x, sides.y), min(sides.z, sides.w)));
 	return lerp(0.64, lerp(0.36, 1.0, smoothstep(-0.65, 0.85, facing)),
-		smoothstep(0, 0.13, vertexDistance));
+		smoothstep(0, 0.13, DistanceToNearestTileCorner(sides)));
 }
 
 float2 OffsetToBank(float4 sides, float landDistance, out float2 alongBank) {
@@ -191,8 +194,7 @@ float EvaluateShoreFoam(float4 sides, float landDistance, float2 position, float
 	float2 offset = OffsetToBank(sides, landDistance, alongBank);
 	float2 bank = position + right * offset.x + forward * offset.y;
 	float2 tangent = right * alongBank.x + forward * alongBank.y;
-	float corner = length(float2(min(sides.x, sides.y), min(sides.z, sides.w)));
-	float flatBank = smoothstep(0, 0.20, corner - landDistance);
+	float flatBank = smoothstep(0, 0.20, DistanceToNearestTileCorner(sides) - landDistance);
 	float2 shorePosition = lerp(position, bank, flatBank);
 	float density = max(_FoamNoiseScale, 0.2);
 	float along = dot(shorePosition, right + forward) * density;

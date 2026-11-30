@@ -124,14 +124,6 @@ Shader "Custom/Water" {
 			#include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareOpaqueTexture.hlsl"
 			#include "WaterfallFlow.hlsl"
 
-			TEXTURE2D_X(_WaterFoundationColorTexture);
-			SAMPLER(sampler_WaterFoundationColorTexture);
-			TEXTURE2D_X_FLOAT(_WaterFoundationDepthTexture);
-			TEXTURE2D(_BedTexture);
-			SAMPLER(sampler_BedTexture);
-			TEXTURE2D(_SpecularPattern);
-			SAMPLER(sampler_SpecularPattern);
-
 			struct Attributes {
 				float4 positionOS : POSITION;
 			};
@@ -289,16 +281,11 @@ Shader "Custom/Water" {
 				float waterThickness = SampleWaterThickness(screenUV, surfaceEyeDepth, foundationCoverage);
 				float depthRange = max(_DeepDepth - _ShallowDepth, 0.001);
 				float capturedDepth01 = saturate((waterThickness - _ShallowDepth) / depthRange);
-				float bankPatch = smoothstep(0.22, 0.75,
-					0.7 * ValueNoise(waterPosition * 1.16 + 37.1) + 0.3 * ValueNoise(waterPosition * 3.45));
-				float shelfWidth = _ShoreShelfWidth * lerp(0.56, 1.28, bankPatch);
-				float shallows = (1.0 - smoothstep(0, shelfWidth, edgeDistance))
-					* lerp(0.48, 1.0, bankPatch);
-				float shelfDepth = 1.0 - shallows;
+				ShoreShelf shelf = SampleShoreShelf(waterPosition, edgeDistance);
 				// Captured wall depth still governs optical effects; the color shelf
 				// tracks real land equally on the near and far sides of the pond.
-				float basinDepth = 1.0 - 0.28 * bankPatch;
-				float depth01 = shelfDepth * basinDepth * lerp(0.82, 1.0, capturedDepth01);
+				float basinDepth = 1.0 - 0.28 * shelf.bankPatch;
+				float depth01 = shelf.depth * basinDepth * lerp(0.82, 1.0, capturedDepth01);
 
 				float3 normalWS = normalize(IN.normalWS);
 				SurfaceDetails surfaceDetails = EvaluateSurfaceDetails(waterPosition, edgeDistance);
@@ -332,7 +319,7 @@ Shader "Custom/Water" {
 				float faceAA = max(fwidth(shoulder), 0.004);
 				float litFace = smoothstep(0.004 - faceAA, 0.086 + faceAA, shoulder);
 				float leeFace = smoothstep(0.004, 0.10, -shoulder);
-				float bodyStrength = _WaveFaceStrength * lerp(0.36, 1.0, shelfDepth);
+				float bodyStrength = _WaveFaceStrength * lerp(0.36, 1.0, shelf.depth);
 				half3 waterTint = EvaluateDepthPalette(depth01);
 				waterTint *= 1.0 - half3(0.63, 0.47, 0.23) * (leeFace * bodyStrength);
 				float lightPatch = lerp(0.70, 1.0, surfaceDetails.tone * 0.5 + 0.5);
@@ -342,29 +329,7 @@ Shader "Custom/Water" {
 				half3 color = lerp(SampleSceneColor(refractedUV), waterTint, waterOpacity);
 
 				float3 viewDirectionWS = GetWorldSpaceNormalizeViewDir(IN.positionWS);
-				float clearPocket = smoothstep(0.64, 0.98, bankPatch);
-				float bedWidth = shelfWidth * (1.0 + 0.34 * clearPocket);
-				float bedVisibility = (1.0 - smoothstep(0.04, bedWidth, edgeDistance))
-					* lerp(0.24, 0.54, bankPatch) * smoothstep(0.035, 0.30, openDistance);
-				float3 bottomRay = refract(-viewDirectionWS, surfaceNormalWS, 0.75);
-				float2 bedPosition = waterPosition + bottomRay.xz / max(-bottomRay.y, 0.35)
-					* lerp(0.05, 0.30, shelfDepth);
-				// Derivatives remain valid across the boundary of the shallow-only work.
-				float2 bedDx = ddx(bedPosition);
-				float2 bedDy = ddy(bedPosition);
-				[branch] if (bedVisibility > 0) {
-					// The tip between two banks exposes gravel. A moss colony there
-					// would be cut into a sharp triangle by the tile geometry.
-					float2 toCorner = min(
-						IN.sideDistances.xz + 2.0 * (1.0 - float2(_FoamNorth, _FoamWest)),
-						IN.sideDistances.yw + 2.0 * (1.0 - float2(_FoamSouth, _FoamEast)));
-					float cornerSpace = smoothstep(0.006, 0.12, dot(toCorner, toCorner));
-					half3 bed = SampleShallowBed(bedPosition, bedDx, bedDy, edgeDistance, cornerSpace, clearPocket);
-					half sediment = smoothstep(0.012h, 0.15h, dot(bed, half3(0.24, 0.66, 0.10)));
-					half3 submergedBed = bed * half3(0.84, 0.94, 0.86) + _ShallowColor.rgb * lerp(0.31h, 0.60h, sediment);
-					color = lerp(color, submergedBed, bedVisibility);
-				}
-
+				color = CompositeShallowBed(color, IN, shelf, edgeDistance, openDistance, viewDirectionWS, surfaceNormalWS);
 				color = CompositeFoundation(color, refractedUV, surfaceEyeDepth, opaqueEyeDepth);
 
 				float shoreDetailBlend = lerp(0.45, 1.0, shoreSurfaceBlend);
@@ -388,7 +353,7 @@ Shader "Custom/Water" {
 
 				float sparkleMask = SunGlintMask(surfaceNormalWS, glintBaseNormal, mainLight.direction, viewDirectionWS, surfaceDetails.glintResponse);
 				float sunGlint = sparkleMask
-					* lerp(0.22, 1.0, shelfDepth)
+					* lerp(0.22, 1.0, shelf.depth)
 					* _SunGlintStrength
 					* shoreDetailBlend;
 				color += _SunGlintColor.rgb * mainLight.color * (sunGlint * (1.0 - atLip));
