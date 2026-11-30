@@ -197,7 +197,7 @@ public class MapBuilder : MonoBehaviour
 				obj.transform.SetParent(root.transform);
 				obj.transform.localPosition = new Vector3(x * (tileScale + .75f), 0, y * (tileScale + .75f));
 
-				MapTile mapTile = map.mapTiles[x + y * map.height];
+				MapTile mapTile = map.mapTiles[x + y * map.width];
 				string prefabName = mapTile.mainDeco.decoPrefab;
 				GameObject tileObj = Instantiate(TileRepository.Instance.GetExactTile(prefabName).gameObject);
 				Tile t = tileObj.GetComponent<Tile>();
@@ -243,7 +243,9 @@ public class MapBuilder : MonoBehaviour
 			}
 		}
 
-		HandleSkirt(tiles, map);
+		TileGrid grid = TileGrid.Instance;
+		grid.Init(map.width, map.height, tiles);
+		SetTileEdges(grid);
 
 		foreach (MapParser.Prop prop in map.props)
 		{
@@ -254,7 +256,6 @@ public class MapBuilder : MonoBehaviour
 			obj.transform.localScale = prop.scale;
 		}
 
-		TileGrid.Instance.Init(map.width, map.height, tiles);
 		PlaceCharacters();
 	}
 
@@ -297,56 +298,42 @@ public class MapBuilder : MonoBehaviour
 		return levelConfiguration;
 	}
 
-	void HandleSkirt(List<Tile> tiles, Map map)
-	{
-		for (int y = 0; y < map.height; ++y)
-		{
-			for (int x = 0; x < map.width; ++x)
-			{
-				Tile t = tiles[x + y * map.width];
-				bool south = false;
-				bool north = false;
-				bool west = false;
-				bool east = false;
-				//if edge tile
-				if (y == 0)
-				{
-					south = true;
-				}
-				if (x == 0)
-				{
-					west = true;
-				}
-				if (y == map.height - 1)
-				{
-					north = true;
-				}
-				if (x == map.width - 1)
-				{
-					east = true;
-				}
+	static bool IsLand(Tile tile) {
+		return tile != null && !tile.tileScriptableObject.empty;
+	}
 
-				if (!t.tileScriptableObject.empty)
-				{
-					if (y > 0 && tiles[x + (y - 1) * map.width].tileScriptableObject.empty)
-					{
-						south = true;
-					}
-					if (y < map.height - 1 && tiles[x + (y + 1) * map.width].tileScriptableObject.empty)
-					{
-						north = true;
-					}
-					if (x > 0 && tiles[x - 1 + y * map.width].tileScriptableObject.empty)
-					{
-						west = true;
-					}
-					if (x < map.width - 1 && tiles[x + 1 + y * map.width].tileScriptableObject.empty)
-					{
-						east = true;
-					}
-				}
-				//if your neighbor is empty
-				t.SetSkirt(north, south, west, east);
+	static bool IsWater(Tile tile) {
+		return tile != null && tile.tileScriptableObject.empty;
+	}
+
+	static void SetTileEdges(TileGrid grid) {
+		foreach (Tile tile in grid.tiles) {
+			int x = tile.x;
+			int y = tile.y;
+			Tile north = grid.GetTile(x, y + 1);
+			Tile south = grid.GetTile(x, y - 1);
+			Tile west = grid.GetTile(x - 1, y);
+			Tile east = grid.GetTile(x + 1, y);
+			Vector4 exterior = Tile.FaceMask(north == null, south == null, west == null, east == null);
+
+			if (IsWater(tile)) {
+				bool landNorth = IsLand(north);
+				bool landSouth = IsLand(south);
+				bool landWest = IsLand(west);
+				bool landEast = IsLand(east);
+				tile.SetWaterFoam(
+					landNorth, landSouth, landWest, landEast,
+					!landNorth && !landEast && IsLand(grid.GetTile(x + 1, y + 1)),
+					!landNorth && !landWest && IsLand(grid.GetTile(x - 1, y + 1)),
+					!landSouth && !landEast && IsLand(grid.GetTile(x + 1, y - 1)),
+					!landSouth && !landWest && IsLand(grid.GetTile(x - 1, y - 1)),
+					exterior);
+				tile.SetSkirt(exterior, Vector4.zero);
+				WaterTileEdges.Apply(tile, exterior);
+			} else {
+				Vector4 banks = Tile.FaceMask(IsWater(north), IsWater(south), IsWater(west), IsWater(east));
+				WaterTileEdges.Apply(tile, banks);
+				tile.SetSkirt(exterior, banks);
 			}
 		}
 	}
