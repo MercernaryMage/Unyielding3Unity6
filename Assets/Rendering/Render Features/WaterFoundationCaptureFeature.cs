@@ -125,7 +125,7 @@ public class WaterFoundationCaptureFeature : ScriptableRendererFeature
 
 		Camera camera = renderingData.cameraData.camera;
 		if (camera.TryGetComponent<WaterPlanarReflectionCamera>(out _) ||
-			!WaterFoundationSurface.HasActiveSurface(camera.cullingMask))
+			!WaterRenderVisibility.NeedsFoundationCapture(camera))
 		{
 			return;
 		}

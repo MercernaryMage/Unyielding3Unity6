@@ -38,6 +38,7 @@ public class WaterTileEdges : MonoBehaviour
 
 	Mesh edgeMesh;
 	Mesh foundationMesh;
+	MeshRenderer waterfallRenderer;
 #if UNITY_EDITOR
 	Material pondSource;
 #endif
@@ -106,6 +107,8 @@ public class WaterTileEdges : MonoBehaviour
 			renderer.sharedMaterials = new[] { material, rearMaterial, sprayMaterial };
 			renderer.receiveShadows = false;
 			visual.layer = water.gameObject.layer;
+			edges.waterfallRenderer = renderer;
+			if (visual.activeInHierarchy) WaterRenderVisibility.RegisterWaterfall(renderer);
 			edges.BindPondSettings(renderer, water.sharedMaterial);
 		}
 		else
@@ -139,12 +142,15 @@ public class WaterTileEdges : MonoBehaviour
 		renderer.SetPropertyBlock(block);
 	}
 
-#if UNITY_EDITOR
 	void OnEnable()
 	{
+		if (waterfallRenderer != null) WaterRenderVisibility.RegisterWaterfall(waterfallRenderer);
+#if UNITY_EDITOR
 		if (pondSource != null) BindPondSettings(GetComponent<MeshRenderer>(), pondSource);
+#endif
 	}
 
+#if UNITY_EDITOR
 	void OnDisable()
 	{
 		ObjectChangeEvents.changesPublished -= PondMaterialChanged;
@@ -489,6 +495,7 @@ public class WaterTileEdges : MonoBehaviour
 
 	void OnDestroy()
 	{
+		WaterRenderVisibility.UnregisterWaterfall(waterfallRenderer);
 		if (edgeMesh != null) Destroy(edgeMesh);
 		if (foundationMesh != null) Destroy(foundationMesh);
 	}

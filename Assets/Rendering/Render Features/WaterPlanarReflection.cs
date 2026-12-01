@@ -77,14 +77,18 @@ public class WaterPlanarReflection : MonoBehaviour
 	{
 		if (waterSurfaceCount == 0 || camera != sourceCamera || !sourceCamera.isActiveAndEnabled) return;
 
-		EnsureReflectionCamera();
-		if (!EnsureReflectionTexture())
+		if (WaterRenderVisibility.NeedsPlanarReflection(camera))
 		{
-			Shader.SetGlobalFloat(reflectionAvailableId, 0);
-			return;
+			EnsureReflectionCamera();
+			if (EnsureReflectionTexture())
+			{
+				ConfigureReflectionCamera();
+				RenderReflection();
+				return;
+			}
 		}
-		ConfigureReflectionCamera();
-		RenderReflection();
+
+		Shader.SetGlobalFloat(reflectionAvailableId, 0);
 	}
 
 	void EnsureReflectionCamera()
