@@ -184,6 +184,7 @@ public class LevelEditorSaveManager : MonoBehaviour
 			emptyTile.ChangeToTile(swatch, false);
 		}
 
+		LevelEditorManager.Instance.RefreshWater();
 		LoadProps(map);
 	}
 
