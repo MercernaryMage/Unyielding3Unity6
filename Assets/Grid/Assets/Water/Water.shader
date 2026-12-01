@@ -25,6 +25,10 @@ Shader "Custom/Water" {
 		_SurfaceDetailStrength("Micro Ripple Strength", Range(0, 0.3)) = 0.112
 		_MicroRippleSpeed("Micro Ripple Speed (World Space)", Range(0, 0.5)) = 0.108
 
+		[Header(Surface Disturbances)]
+		_DisturbanceStrength("Ring Ripple Strength", Range(0, 0.25)) = 0.12
+		_DisturbanceInterval("Ring Ripple Interval (Seconds)", Range(5.5, 120)) = 75
+
 		[Header(Surface Lighting)]
 		_SurfaceLightStrength("Surface Light Strength", Range(0, 1)) = 0.12
 		_WaveFaceColor("Lit Ripple Color", Color) = (0.31, 0.70, 0.78, 1)
@@ -168,6 +172,8 @@ Shader "Custom/Water" {
 				float _SurfaceVariationStrength;
 				float _SurfaceDetailStrength;
 				float _MicroRippleSpeed;
+				float _DisturbanceStrength;
+				float _DisturbanceInterval;
 				float _WaveFaceStrength;
 				float _SunGlintStrength;
 				float _SunGlintThreshold;
@@ -240,6 +246,7 @@ Shader "Custom/Water" {
 			}
 
 			#include "WaterWaves.hlsl"
+			#include "WaterRipples.hlsl"
 			#include "WaterShore.hlsl"
 			#include "WaterOptics.hlsl"
 
@@ -290,6 +297,8 @@ Shader "Custom/Water" {
 				float3 normalWS = normalize(IN.normalWS);
 				SurfaceDetails surfaceDetails = EvaluateSurfaceDetails(waterPosition, edgeDistance);
 				surfaceDetails.slope *= lerp(0.3, 1.0, shoreSurfaceBlend);
+				float ringRippleFade = shoreSurfaceBlend * smoothstep(0.12, 0.44, openDistance);
+				surfaceDetails.slope += EvaluateRingRippleSlope(waterPosition) * ringRippleFade;
 				float3 surfaceNormalWS = normalize(float3(
 					normalWS.x - surfaceDetails.slope.x,
 					max(normalWS.y, 0.2),

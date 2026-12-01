@@ -59,6 +59,8 @@ Material:
     - _DebugWaterDepth: 0
     - _DeepDepth: 1.6
     - _DeepOpacity: 0.96
+    - _DisturbanceInterval: 75
+    - _DisturbanceStrength: 0.12
     - _FoamBaseStrength: 0.22
     - _FoamBreakup: 0.45
     - _FoamBreakupSoftness: 0.14
