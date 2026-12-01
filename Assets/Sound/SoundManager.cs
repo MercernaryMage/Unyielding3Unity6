@@ -13,8 +13,8 @@ public class SoundManager : Singleton<SoundManager>
 
 	Dictionary<string, AudioSource> effectSources = new Dictionary<string, AudioSource>();
 
-	PlayingSource track1;
-	PlayingSource track2;
+	PlayingSource track1 = new PlayingSource();
+	PlayingSource track2 = new PlayingSource();
 	bool track1IsPlaying = false;
 
 	float masterVolume = 1;
@@ -122,7 +122,17 @@ public class SoundManager : Singleton<SoundManager>
 
 	public void UpdateVolume()
 	{
-		
+		if (track1IsPlaying)
+		{
+			track1.audioSource.volume = track1.clipVolume * masterVolume * musicVolume;
+			track2.audioSource.volume = 0;
+		}
+		else
+		{
+			track1.audioSource.volume = 0;
+			track2.audioSource.volume = track2.clipVolume * masterVolume * musicVolume;
+		}
+
 	}
 
 	public bool SongIsReadyToSwitch()
