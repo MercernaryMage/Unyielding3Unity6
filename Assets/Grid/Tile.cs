@@ -4,6 +4,8 @@ using static Tile;
 
 public class Tile : MonoBehaviour
 {
+	internal const float HeightScale = 0.1f;
+
 	public enum OverlayType
 	{
 		PossibleMovement,
@@ -27,6 +29,26 @@ public class Tile : MonoBehaviour
 	public List<GameObject> decos = new List<GameObject>();
 	public GameObject foundation;
 	public GameObject outline;
+	MeshRenderer waterRenderer;
+	MaterialPropertyBlock waterPropertyBlock;
+	WaterPlanarReflection waterReflection;
+	MeshRenderer submergedBank;
+
+	static readonly int waterOpenEdgesId = Shader.PropertyToID("_WaterOpenEdges");
+	static readonly int foamNorthId = Shader.PropertyToID("_FoamNorth");
+	static readonly int foamSouthId = Shader.PropertyToID("_FoamSouth");
+	static readonly int foamEastId = Shader.PropertyToID("_FoamEast");
+	static readonly int foamWestId = Shader.PropertyToID("_FoamWest");
+	static readonly int foamNorthEastId = Shader.PropertyToID("_FoamNorthEast");
+	static readonly int foamNorthWestId = Shader.PropertyToID("_FoamNorthWest");
+	static readonly int foamSouthEastId = Shader.PropertyToID("_FoamSouthEast");
+	static readonly int foamSouthWestId = Shader.PropertyToID("_FoamSouthWest");
+	static readonly int foundationNorthId = Shader.PropertyToID("_North");
+	static readonly int foundationSouthId = Shader.PropertyToID("_South");
+	static readonly int foundationEastId = Shader.PropertyToID("_East");
+	static readonly int foundationWestId = Shader.PropertyToID("_West");
+	static readonly int submergedBankProjectionId = Shader.PropertyToID("_SubmergedBankProjection");
+
 	List<Card> cardWarnings = new List<Card>();
 
 	int warningCount;
@@ -190,13 +212,149 @@ public class Tile : MonoBehaviour
 		}
 	}
 
-	public void SetSkirt(bool north, bool south, bool west, bool east)
+	static void SetFoundationFaces(MeshRenderer renderer, MaterialPropertyBlock block, Vector4 faces, bool submerged = false)
 	{
-		MeshRenderer meshRenderer = foundation.GetComponent<MeshRenderer>();
-		meshRenderer.material.SetFloat("_North", north ? 1 : 0);
-		meshRenderer.material.SetFloat("_South", south ? 1 : 0);
-		meshRenderer.material.SetFloat("_West", west ? 1 : 0);
-		meshRenderer.material.SetFloat("_East", east ? 1 : 0);
+		renderer.GetPropertyBlock(block);
+		block.SetFloat(foundationNorthId, faces.x);
+		block.SetFloat(foundationSouthId, faces.y);
+		block.SetFloat(foundationWestId, faces.z);
+		block.SetFloat(foundationEastId, faces.w);
+		block.SetFloat(submergedBankProjectionId, submerged ? 1f : 0f);
+		renderer.SetPropertyBlock(block);
+		if (faces == Vector4.zero)
+		{
+			renderer.renderingLayerMask &= ~WaterFoundationCaptureFeature.FoundationRenderingLayer;
+		}
+		else
+		{
+			renderer.renderingLayerMask |= WaterFoundationCaptureFeature.FoundationRenderingLayer;
+		}
+	}
+
+	internal static bool IsLand(Tile tile) => tile != null && !tile.tileScriptableObject.empty;
+
+	internal static bool IsWater(Tile tile) => tile != null && tile.tileScriptableObject.empty;
+
+	internal static Vector4 FaceMask(bool north, bool south, bool west, bool east)
+	{
+		return new Vector4(north ? 1 : 0, south ? 1 : 0, west ? 1 : 0, east ? 1 : 0);
+	}
+
+	public void SetSkirt(bool north, bool south, bool west, bool east, Vector4 bankFaces = default)
+	{
+		SetSkirt(FaceMask(north, south, west, east), bankFaces);
+	}
+
+	internal void SetSkirt(Vector4 exterior, Vector4 bankFaces)
+	{
+		MaterialPropertyBlock block = new MaterialPropertyBlock();
+		foreach (MeshRenderer renderer in foundation.GetComponentsInChildren<MeshRenderer>())
+		{
+			if (renderer != submergedBank) SetFoundationFaces(renderer, block, exterior);
+		}
+
+		if (bankFaces == Vector4.zero)
+		{
+			if (submergedBank != null) submergedBank.enabled = false;
+			return;
+		}
+		if (submergedBank == null)
+		{
+			// URP skips this layer in its ordinary transparent pass. Only the water
+			// capture sees these walls, so they never darken the board's fading sides.
+			GameObject bank = new GameObject("Submerged bank", typeof(MeshFilter), typeof(MeshRenderer));
+			bank.layer = LayerMask.NameToLayer("Submerged Bank");
+			bank.transform.SetParent(foundation.transform, false);
+			submergedBank = bank.GetComponent<MeshRenderer>();
+			submergedBank.sharedMaterials = foundation.GetComponent<MeshRenderer>().sharedMaterials;
+			submergedBank.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+		}
+		submergedBank.GetComponent<MeshFilter>().sharedMesh = foundation.GetComponent<MeshFilter>().sharedMesh;
+		submergedBank.enabled = true;
+		SetFoundationFaces(submergedBank, block, bankFaces, submerged: true);
+	}
+
+	internal MeshRenderer GetWaterRenderer()
+	{
+		if (waterRenderer == null)
+		{
+			foreach (MeshRenderer meshRenderer in GetComponentsInChildren<MeshRenderer>())
+			{
+				Material material = meshRenderer.sharedMaterial;
+				if (material != null && material.shader != null && material.shader.name == "Custom/Water")
+				{
+					waterRenderer = meshRenderer;
+					break;
+				}
+			}
+		}
+		return waterRenderer;
+	}
+
+	internal void SetWaterFoam(int x, int y, System.Func<int, int, bool> isLand, Vector4 openEdges = default)
+	{
+		bool north = isLand(x, y + 1);
+		bool south = isLand(x, y - 1);
+		bool west = isLand(x - 1, y);
+		bool east = isLand(x + 1, y);
+		SetWaterFoam(north, south, west, east,
+			!north && !east && isLand(x + 1, y + 1),
+			!north && !west && isLand(x - 1, y + 1),
+			!south && !east && isLand(x + 1, y - 1),
+			!south && !west && isLand(x - 1, y - 1),
+			openEdges);
+	}
+
+	public void SetWaterFoam(
+		bool north,
+		bool south,
+		bool west,
+		bool east,
+		bool northEast,
+		bool northWest,
+		bool southEast,
+		bool southWest,
+		Vector4 openEdges = default)
+	{
+		if (GetWaterRenderer() == null)
+		{
+			return;
+		}
+
+		int waterLayer = LayerMask.NameToLayer("Water");
+		if (waterLayer >= 0)
+		{
+			waterRenderer.gameObject.layer = waterLayer;
+		}
+		if (waterReflection == null)
+		{
+			waterReflection = WaterPlanarReflection.RegisterSurface(waterRenderer);
+		}
+
+		if (waterPropertyBlock == null)
+		{
+			waterPropertyBlock = new MaterialPropertyBlock();
+		}
+
+		waterRenderer.GetPropertyBlock(waterPropertyBlock);
+		waterPropertyBlock.SetVector(waterOpenEdgesId, openEdges);
+		waterPropertyBlock.SetFloat(foamNorthId, north ? 1 : 0);
+		waterPropertyBlock.SetFloat(foamSouthId, south ? 1 : 0);
+		waterPropertyBlock.SetFloat(foamWestId, west ? 1 : 0);
+		waterPropertyBlock.SetFloat(foamEastId, east ? 1 : 0);
+		waterPropertyBlock.SetFloat(foamNorthEastId, northEast ? 1 : 0);
+		waterPropertyBlock.SetFloat(foamNorthWestId, northWest ? 1 : 0);
+		waterPropertyBlock.SetFloat(foamSouthEastId, southEast ? 1 : 0);
+		waterPropertyBlock.SetFloat(foamSouthWestId, southWest ? 1 : 0);
+		waterRenderer.SetPropertyBlock(waterPropertyBlock);
+	}
+
+	void OnDestroy()
+	{
+		if (waterReflection != null)
+		{
+			waterReflection.UnregisterSurface();
+		}
 	}
 
 	public void ClearOutline()

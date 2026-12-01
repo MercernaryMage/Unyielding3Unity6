@@ -1,0 +1,142 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: Water
+  m_Shader: {fileID: 4800000, guid: 2cefd59bf5d0513c9b5192e19adc9cd6, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses:
+  - MOTIONVECTORS
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _BedTexture:
+        m_Texture: {fileID: 2800000, guid: 0494685415e82484eaefbc5f5c55ee4d, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _SpecularPattern:
+        m_Texture: {fileID: 2800000, guid: 6bafd37ade6b9f641ba7b43cea5dbb7b, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - unity_Lightmaps:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - unity_LightmapsInd:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - unity_ShadowMasks:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _CausticDepth: 1.1
+    - _CausticScale: 2.2
+    - _CausticSpeed: 0.22
+    - _CausticStrength: 0.55
+    - _CausticWidth: 0.025
+    - _CrossWaveHeight: 0.017
+    - _CrossWaveLength: 1.42
+    - _CrossWaveSpeed: 0.076
+    - _CrossWaveSteepness: 0.314
+    - _DebugView: 0
+    - _DebugWaterDepth: 0
+    - _DeepDepth: 1.6
+    - _DeepOpacity: 0.96
+    - _DisturbanceInterval: 75
+    - _DisturbanceStrength: 0.12
+    - _FoamBaseStrength: 0.22
+    - _FoamBreakup: 0.45
+    - _FoamBreakupSoftness: 0.14
+    - _FoamContactWidth: 0.012
+    - _FoamCrestSoftness: 0.032
+    - _FoamEast: 1
+    - _FoamFrontVariation: 0.017
+    - _FoamNoiseScale: 1.48
+    - _FoamNorth: 1
+    - _FoamNorthEast: 0
+    - _FoamNorthWest: 0
+    - _FoamSouth: 1
+    - _FoamSouthEast: 0
+    - _FoamSouthWest: 0
+    - _FoamStrength: 0.77
+    - _FoamTravelDistance: 0.1
+    - _FoamTravelSpeed: 0.1
+    - _FoamWest: 1
+    - _FoundationVisibility: 0.49
+    - _MicroRippleSpeed: 0.065
+    - _ReceiveShadows: 0
+    - _ReflectionDistortion: 0.13
+    - _ReflectionFresnelPower: 2
+    - _ReflectionStrength: 0.5
+    - _RefractionDepth: 0.8
+    - _RefractionStrength: 0.007
+    - _ShallowDepth: 0.08
+    - _ShallowOpacity: 0.82
+    - _ShoreLapStrength: 0.481
+    - _ShoreShelfWidth: 0.327
+    - _ShoreWaveDamping: 0.35
+    - _SkyReflectionStrength: 0.494
+    - _SpecularPatternScale: 2
+    - _SpecularPatternSpeed: 0.035
+    - _SpecularSparkleThreshold: 0.58
+    - _SunGlintSoftness: 0.0209
+    - _SunGlintStrength: 0.293
+    - _SunGlintThreshold: 0.0131
+    - _SurfaceDetailStrength: 0.109
+    - _SurfaceLightStrength: 0.757
+    - _SurfaceVariationScale: 0.32
+    - _SurfaceVariationSpeed: 0.012
+    - _SurfaceVariationStrength: 0.09
+    - _WaveFaceStrength: 0.15
+    - _WaveHeight: 0.009
+    - _WaveLength: 1.61
+    - _WaveSpeed: 0.108
+    - _WaveSteepness: 0.289
+    m_Colors:
+    - _AlgaeColor: {r: 0.3199999, g: 0.41499993, b: 0.26999992, a: 1}
+    - _BaseColor: {r: 0.055, g: 0.477, b: 0.628, a: 1}
+    - _CausticColor: {r: 0.3, g: 0.95, b: 1, a: 1}
+    - _CrossWaveDirection: {r: -0.45, g: 1, b: 0, a: 0}
+    - _FoamColor: {r: 0.78, g: 0.87, b: 0.88, a: 1}
+    - _MidColor: {r: 0.095, g: 0.55, b: 0.62, a: 1}
+    - _ReflectionTint: {r: 0.9, g: 0.97, b: 1, a: 1}
+    - _ShallowColor: {r: 0.34, g: 0.7, b: 0.66, a: 1}
+    - _ShoreLapColor: {r: 0.64, g: 0.83, b: 0.83, a: 1}
+    - _SkyHorizonColor: {r: 0.55, g: 0.72, b: 0.78, a: 1}
+    - _SkyZenithColor: {r: 0.17, g: 0.38, b: 0.6, a: 1}
+    - _SunGlintColor: {r: 0.94, g: 0.95, b: 0.91, a: 1}
+    - _WaterOpenEdges: {r: 0, g: 0, b: 0, a: 0}
+    - _WaveDirection: {r: 1, g: -0.22, b: 0, a: 0}
+    - _WaveFaceColor: {r: 0.31, g: 0.7, b: 0.78, a: 1}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1
+--- !u!114 &4837822831520760034
+MonoBehaviour:
+  m_ObjectHideFlags: 11
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d0353a89b1f911e48b9e16bdc9f2e058, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.RenderPipelines.Universal.Editor::UnityEditor.Rendering.Universal.AssetVersion
+  version: 10
