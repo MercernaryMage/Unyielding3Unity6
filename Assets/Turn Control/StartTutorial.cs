@@ -7,8 +7,24 @@ public class StartTutorial : MonoBehaviour
 {
 	public List<CharacterOverrideSetup> setups;
 
+	public GameObject settingsContent;
+
 	void Start()
 	{
+		if (PlayerPrefs.HasKey("SeenSettings"))
+		{
+			StartTutorialActual();
+		}
+		else
+		{
+			SoundManager.Instance.PlaySong("KatesSong");
+			settingsContent.SetActive(true);
+		}
+	}
+
+	public void StartTutorialActual()
+	{
+		PlayerPrefs.SetString("SeenSettings", "true");
 		FlowControl.currentLevel = 0;
 		FlowControl.mapSetName = "Tutorial";
 		SceneManager.LoadScene("Combat");
@@ -16,11 +32,11 @@ public class StartTutorial : MonoBehaviour
 		//turn off debug start
 		DebugStartup.init = true;
 
-		
+
 		PersistenceManager.Instance.SetFlag("WeaponSlotsLocked", true);
 		PersistenceManager.Instance.SetFlag("AdvantagesLocked", true);
 		PersistenceManager.Instance.SetFlag("EnergyLocked", true);
-		
+
 
 		//override the characters
 		CreateCharacters(setups, new List<ItemScriptableObject>());

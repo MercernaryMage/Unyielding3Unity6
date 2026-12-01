@@ -18,13 +18,17 @@ public class SoundManager : Singleton<SoundManager>
 	bool track1IsPlaying = false;
 
 	float masterVolume = 1;
-	float soundVolume = 1;
+	float soundEffectVolume = 1;
 	float musicVolume = 1;
 
 	private void Awake()
 	{
 		track1.audioSource = gameObject.AddComponent<AudioSource>();
 		track2.audioSource = gameObject.AddComponent<AudioSource>();
+
+		masterVolume = SettingDefinitions.GetSettingValueFloat("Master Volume");
+		musicVolume = SettingDefinitions.GetSettingValueFloat("Music Volume");
+		soundEffectVolume = SettingDefinitions.GetSettingValueFloat("Sound Effect Volume");
 	}
 
 	public void PlaySong(string songName)
@@ -82,7 +86,7 @@ public class SoundManager : Singleton<SoundManager>
 		AudioSource source = gameObject.AddComponent<AudioSource>();
 		SoundScriptableObject soundScriptableObject = SoundRepository.Instance.GetClip(soundName);
 		source.clip = soundScriptableObject.clip;
-		source.volume = soundScriptableObject.volume * masterVolume * soundVolume;
+		source.volume = soundScriptableObject.volume * masterVolume * soundEffectVolume;
 		source.Play();
 		effectSources.Add(soundName, source);
 	}
@@ -109,13 +113,13 @@ public class SoundManager : Singleton<SoundManager>
 
 	public void UpdateMusicVolume(float newMusicVolume)
 	{
-		soundVolume = newMusicVolume;
+		soundEffectVolume = newMusicVolume;
 		UpdateVolume();
 	}
 
-	public void UpdateSoundVolume(float newSoundVolume)
+	public void UpdateSoundEffectVolume(float newSoundVolume)
 	{
-		soundVolume = newSoundVolume;
+		soundEffectVolume = newSoundVolume;
 		UpdateVolume();
 	}
 
@@ -132,7 +136,9 @@ public class SoundManager : Singleton<SoundManager>
 			track1.audioSource.volume = 0;
 			track2.audioSource.volume = track2.clipVolume * masterVolume * musicVolume;
 		}
-
+		//Hey, we aren't updating the sound effects here.  In theory we should but
+		//why we do have a sound effect that would be playing right now when we are
+		//changing this?
 	}
 
 	public bool SongIsReadyToSwitch()
