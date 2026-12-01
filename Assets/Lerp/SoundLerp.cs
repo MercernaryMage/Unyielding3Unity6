@@ -13,7 +13,6 @@ public class SoundLerp : Lerper
     public void Init()
     {
 
-        source = GetComponent<AudioSource>();
         source.volume = v0;
     }
 

@@ -3,12 +3,19 @@ Finish recap!!!!
 	//A03831 enemy
 	//8E5911 card
 
+Settings!
+	update volume!!
+		UpdateVolume()
+			Fill this in
+			The things playing know their orignal clip volume
+
+
+
 Deck view for enemies
 
 Second song comes in at full volume, ignoring the real volume
 
 Sound effects
-
 effects
 
 Story?

@@ -5,16 +5,26 @@ using static Unity.VisualScripting.Member;
 
 public class SoundManager : Singleton<SoundManager>
 {
+	class PlayingSource
+	{
+		public float clipVolume;
+		public AudioSource audioSource;
+	}
+
 	Dictionary<string, AudioSource> effectSources = new Dictionary<string, AudioSource>();
 
-	AudioSource track1;
-	AudioSource track2;
+	PlayingSource track1;
+	PlayingSource track2;
 	bool track1IsPlaying = false;
+
+	float masterVolume = 1;
+	float soundVolume = 1;
+	float musicVolume = 1;
 
 	private void Awake()
 	{
-		track1 = gameObject.AddComponent<AudioSource>();
-		track2 = gameObject.AddComponent<AudioSource>();
+		track1.audioSource = gameObject.AddComponent<AudioSource>();
+		track2.audioSource = gameObject.AddComponent<AudioSource>();
 	}
 
 	public void PlaySong(string songName)
@@ -23,21 +33,23 @@ public class SoundManager : Singleton<SoundManager>
 		{
 			track1IsPlaying = false;
 			SoundScriptableObject soundScriptableObject = SoundRepository.Instance.GetClip(songName);
-			track2.clip = soundScriptableObject.clip;
-			track2.volume = soundScriptableObject.volume;
-			FadeIn(track2);
-			FadeOut(track1);
-			track2.Play();
+			track2.audioSource.clip = soundScriptableObject.clip;
+			track2.clipVolume = soundScriptableObject.volume;
+			track2.audioSource.volume = soundScriptableObject.volume * masterVolume * musicVolume;
+			FadeIn(track2.audioSource);
+			FadeOut(track1.audioSource);
+			track2.audioSource.Play();
 		}
 		else
 		{
 			track1IsPlaying = true;
 			SoundScriptableObject soundScriptableObject = SoundRepository.Instance.GetClip(songName);
-			track1.clip = soundScriptableObject.clip;
-			track1.volume = soundScriptableObject.volume;
-			FadeOut(track2);
-			FadeIn(track1);
-			track1.Play();
+			track1.audioSource.clip = soundScriptableObject.clip;
+			track1.audioSource.volume = soundScriptableObject.volume * masterVolume * musicVolume;
+			track1.clipVolume = soundScriptableObject.volume;
+			FadeOut(track2.audioSource);
+			FadeIn(track1.audioSource);
+			track1.audioSource.Play();
 		}
 	}
 
@@ -47,8 +59,8 @@ public class SoundManager : Singleton<SoundManager>
 		soundLerp.v0 = 0;
 		soundLerp.v1 = 1 * a.volume;
 		soundLerp.runTime = 2;
-		soundLerp.Init();
 		soundLerp.source = a;
+		soundLerp.Init();
 	}
 
 	void FadeOut(AudioSource a)
@@ -57,8 +69,8 @@ public class SoundManager : Singleton<SoundManager>
 		soundLerp.v0 = 1 * a.volume;
 		soundLerp.v1 = 0;
 		soundLerp.runTime = 2;
-		soundLerp.Init();
 		soundLerp.source = a;
+		soundLerp.Init();
 	}
 
 	public void PlaySound(string soundName)
@@ -70,7 +82,7 @@ public class SoundManager : Singleton<SoundManager>
 		AudioSource source = gameObject.AddComponent<AudioSource>();
 		SoundScriptableObject soundScriptableObject = SoundRepository.Instance.GetClip(soundName);
 		source.clip = soundScriptableObject.clip;
-		source.volume = soundScriptableObject.volume;
+		source.volume = soundScriptableObject.volume * masterVolume * soundVolume;
 		source.Play();
 		effectSources.Add(soundName, source);
 	}
@@ -89,18 +101,42 @@ public class SoundManager : Singleton<SoundManager>
 		}
 	}
 
+	public void UpdateMasterVolume(float newMasterVolume)
+	{
+		masterVolume = newMasterVolume;
+		UpdateVolume();
+	}
+
+	public void UpdateMusicVolume(float newMusicVolume)
+	{
+		soundVolume = newMusicVolume;
+		UpdateVolume();
+	}
+
+	public void UpdateSoundVolume(float newSoundVolume)
+	{
+		soundVolume = newSoundVolume;
+		UpdateVolume();
+	}
+
+
+	public void UpdateVolume()
+	{
+		
+	}
+
 	public bool SongIsReadyToSwitch()
 	{
 		if (track1IsPlaying)
 		{
-			if (track1.time + 1 > track1.clip.length)
+			if (track1.audioSource.time + 1 > track1.audioSource.clip.length)
 			{
 				return true;
 			}
 		}
 		else
 		{
-			if (track2.time + 1 > track2.clip.length)
+			if (track2.audioSource.time + 1 > track2.audioSource.clip.length)
 			{
 				return true;
 			}
