@@ -18,6 +18,10 @@ public class EmptyTile : MonoBehaviour
 	{
 		foreach (GameObject obj in currentTileObjects)
 		{
+			if (obj.TryGetComponent(out GrassTileFoliage grass))
+			{
+				grass.SetVisible(false);
+			}
 			obj.transform.SetParent(null);
 			Destroy(obj);
 		}
@@ -31,6 +35,11 @@ public class EmptyTile : MonoBehaviour
 		if (newTile)
 		{
 			seed = Random.Range(0, int.MaxValue);
+		}
+
+		if (surface != null && surface.TryGetComponent(out Tile tile))
+		{
+			tile.InitializeGrass(seed, new Vector2Int(x, y));
 		}
 
 		System.Random rand = new System.Random(seed);

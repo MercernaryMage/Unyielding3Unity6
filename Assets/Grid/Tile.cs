@@ -26,6 +26,7 @@ public class Tile : MonoBehaviour
 	public List<GameObject> ownedChildren = new List<GameObject>();
 	Overlay overlay;
 	HashSet<OverlayType> activeOverlays = new HashSet<OverlayType>();
+	GrassTileFoliage grassFoliage;
 	public List<GameObject> decos = new List<GameObject>();
 	public GameObject foundation;
 	public GameObject outline;
@@ -62,6 +63,26 @@ public class Tile : MonoBehaviour
 		model = m;
 		overlay = o.GetComponent<Overlay>();
 		overlay.TurnOffOverlay();
+	}
+
+	internal bool InitializeGrass(int seed, Vector2Int tileCoordinates)
+	{
+		if (!TryGetComponent(out grassFoliage))
+		{
+			return false;
+		}
+
+		grassFoliage.Initialize(seed, tileCoordinates);
+		RefreshGrassVisibility();
+		return true;
+	}
+
+	void RefreshGrassVisibility()
+	{
+		if (grassFoliage != null)
+		{
+			grassFoliage.SetVisible(activeOverlays.Count == 0 && warningCount <= 0 && followWarningCount <= 0);
+		}
 	}
 
 	public void EnterTile(Character character)
@@ -119,6 +140,7 @@ public class Tile : MonoBehaviour
 	{
 		activeOverlays.Add(overlayType);
 		RefreshDisplay();
+		RefreshGrassVisibility();
 		foreach (GameObject child in ownedChildren)
 		{
 			child.GetComponent<DecoHider>()?.Hide();
@@ -129,6 +151,7 @@ public class Tile : MonoBehaviour
 	public void HideOverlay(OverlayType overlayType)
 	{
 		activeOverlays.Remove(overlayType);
+		RefreshGrassVisibility();
 		if (activeOverlays.Count > 0)
 		{
 			RefreshDisplay();
@@ -147,6 +170,7 @@ public class Tile : MonoBehaviour
 	public void HideAllOverlays()
 	{
 		activeOverlays.Clear();
+		RefreshGrassVisibility();
 		overlay.TurnOffOverlay();
 		foreach (GameObject child in ownedChildren)
 		{
@@ -400,6 +424,7 @@ public class Tile : MonoBehaviour
 
 	void UpdateFlicker()
 	{
+		RefreshGrassVisibility();
 		overlay.SetFlicker(warningCount + followWarningCount >= 2);
 	}
 

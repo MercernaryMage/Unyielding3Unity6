@@ -115,6 +115,7 @@ public class TileGrid : SceneSingleton<TileGrid>
 	public void TeleportCharacterToTile(Character character, Tile facingFromTile, Tile destination, bool moveCharacter)
 	{
 		character.token.transform.position = destination.transform.position + GetTokenOffset(character);
+		GrassDisturbanceDriver.ResetHistory(character.token.transform);
 		character.SetFacing(GetFacingDirection(facingFromTile, destination));
 		if (moveCharacter)
 		{

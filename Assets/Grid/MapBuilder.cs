@@ -221,6 +221,7 @@ public class MapBuilder : SceneSingleton<MapBuilder>
 		}
 		float tileScale = 1.5f;
 		List<Tile> tiles = new List<Tile>();
+		bool hasGrass = false;
 		for (int y = 0; y < map.height; ++y)
 		{
 			for (int x = 0; x < map.width; ++x)
@@ -271,6 +272,7 @@ public class MapBuilder : SceneSingleton<MapBuilder>
 				}
 
 				t.Init(x, y, tileObj, overlay);
+				hasGrass |= t.InitializeGrass(mapTile.seed, new Vector2Int(x, y));
 				tiles.Add(t);
 			}
 		}
@@ -287,6 +289,11 @@ public class MapBuilder : SceneSingleton<MapBuilder>
 			obj.transform.localPosition = prop.position;
 			obj.transform.localEulerAngles = prop.rotation;
 			obj.transform.localScale = prop.scale;
+		}
+
+		if (hasGrass)
+		{
+			root.AddComponent<GrassDisturbanceDriver>().Initialize(BattleController.Instance);
 		}
 
 		PlaceCharacters();
