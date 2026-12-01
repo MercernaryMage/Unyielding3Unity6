@@ -21,6 +21,9 @@ half4 SamplePlanarReflection(
 	float4 reflectionPositionHCS = mul(
 		_WaterPlanarReflectionVP,
 		float4(samplePositionWS, 1));
+#if UNITY_UV_STARTS_AT_TOP
+	reflectionPositionHCS.y = -reflectionPositionHCS.y;
+#endif
 	float2 reflectionUV = reflectionPositionHCS.xy
 		/ max(abs(reflectionPositionHCS.w), 0.001);
 	reflectionUV = reflectionUV * 0.5 + 0.5;
