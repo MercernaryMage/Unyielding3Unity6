@@ -122,7 +122,13 @@ public class WaterFoundationCaptureFeature : ScriptableRendererFeature
 		if (capturePass == null) return;
 		CameraType cameraType = renderingData.cameraData.cameraType;
 		if (cameraType == CameraType.Preview || cameraType == CameraType.Reflection) return;
-		if (renderingData.cameraData.camera.TryGetComponent<WaterPlanarReflectionCamera>(out _)) return;
+
+		Camera camera = renderingData.cameraData.camera;
+		if (camera.TryGetComponent<WaterPlanarReflectionCamera>(out _) ||
+			!WaterFoundationSurface.HasActiveSurface(camera.cullingMask))
+		{
+			return;
+		}
 
 		renderer.EnqueuePass(capturePass);
 	}
