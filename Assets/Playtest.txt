@@ -11,7 +11,16 @@ Deck view for enemies
 Sound effects
 effects
 
-enemy icons
+init bar icons
+	everyone uses the 3d
+	4 hero models
+	Bandit
+	Lizard
+	Guard
+	Knight
+	Murderer
+	Green maw
+	Red maw
 
 Story?
 	What story?

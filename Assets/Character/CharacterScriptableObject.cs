@@ -59,6 +59,7 @@ public class CharacterScriptableObject : ScriptableObject
     public Sprite bigPortrait;
     public Sprite battlePortrait;
     public Sprite characterSmallHead;
+    public Sprite cutIn;
 
     public List<TraitScriptableObject> traits;
     public List<Subclass> subclasses;

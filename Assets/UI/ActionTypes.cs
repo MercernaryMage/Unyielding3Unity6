@@ -310,8 +310,11 @@ public class ActionTypes : MonoBehaviour
 
 	static public void Surge(Character c, ActionPattern pattern, bool alternate)
 	{
-		BattleController.Instance.HandleSurge(c);
-		PayActionPatternCost(c, pattern);
+		CutInController.Instance.CreateCutIn(c, () =>
+		{
+			BattleController.Instance.HandleSurge(c);
+			PayActionPatternCost(c, pattern);
+		});
 	}
 
 	static public void Dash(Character c, ActionPattern pattern, bool alternate)
