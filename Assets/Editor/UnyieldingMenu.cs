@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Text;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -224,20 +225,59 @@ public class UnyieldingMenu
 	static void DoRandomCode()
 	{
 		//Fill this out but delete it later
-		string[] guids = AssetDatabase.FindAssets("t:AudioClip");
+	}
 
-		foreach (string guid in guids)
+	[MenuItem("Unyielding/Run Code Gen")]
+	static void RunCodeGen()
+	{
+		Dictionary<string, string> speakers = new Dictionary<string, string>
 		{
-			string path = AssetDatabase.GUIDToAssetPath(guid);
-			AudioClip clip = AssetDatabase.LoadAssetAtPath<AudioClip>(path);
+			{ "L", "Lenette" },
+			{ "D", "Dane" },
+			{ "DV", "David" },
+			{ "C", "Cotton" }
+		};
 
-			SoundScriptableObject sound = new SoundScriptableObject();
-			sound.clip = clip;
+		string[] lines = EditorGUIUtility.systemCopyBuffer.Split(new string[] { "\r\n", "\n", "\r" }, StringSplitOptions.RemoveEmptyEntries);
 
-			string assetPath = Path.ChangeExtension(path, ".asset");
-			AssetDatabase.CreateAsset(sound, assetPath);
+		StringBuilder funcsBuilder = new StringBuilder();
+		StringBuilder prepBuilder = new StringBuilder();
+		prepBuilder.Append("\t\tpublic override void RunCodePrep()\n");
+		prepBuilder.Append("\t\t{\n");
+
+		int count = 0;
+		foreach (string rawLine in lines)
+		{
+			string line = rawLine.Trim();
+			if (line.Length == 0)
+			{
+				continue;
+			}
+
+			int colonIndex = line.IndexOf(':');
+
+			string abbreviation = line.Substring(0, colonIndex).Trim().ToUpper();
+			speakers.TryGetValue(abbreviation, out string speaker);
+
+			string text = line.Substring(colonIndex + 1).Trim().Replace("\\", "\\\\").Replace("\"", "\\\"");
+
+			if (count > 0)
+			{
+				funcsBuilder.Append("\n");
+			}
+			funcsBuilder.Append($"\t\tvoid Func{count}()\n");
+			funcsBuilder.Append("\t\t{\n");
+			funcsBuilder.Append($"\t\t\tTalkingControl.Instance.SetSpeaker(\"{speaker}\");\n");
+			funcsBuilder.Append($"\t\t\tTalkingControl.Instance.SetText(\"{text}\");\n");
+			funcsBuilder.Append("\t\t}\n");
+
+			prepBuilder.Append($"\t\t\tfuncs.Add(Func{count});\n");
+			++count;
 		}
 
-		AssetDatabase.SaveAssets();
+		prepBuilder.Append("\t\t}\n");
+
+		EditorGUIUtility.systemCopyBuffer = funcsBuilder.ToString() + prepBuilder.ToString();
+		Debug.Log($"Run Code Gen: generated {count} functions and copied them to the clipboard");
 	}
 }

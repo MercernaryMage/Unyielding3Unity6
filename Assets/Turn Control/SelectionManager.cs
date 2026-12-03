@@ -51,6 +51,11 @@ public class SelectionManager : SceneSingleton<SelectionManager>
 
 	public void Update()
 	{
+		if (TalkingControl.Instance != null)
+		{
+			return;
+		}
+
 		bool mouseOverUILastFrame = mouseOverUI;
 		mouseOverUI = GetUIRaycast().Count > 0;
 		if (cancelClicked)

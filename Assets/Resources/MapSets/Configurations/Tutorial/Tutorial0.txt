@@ -22,5 +22,6 @@
     }
   ],
   "mapMessageTitle": "",
-  "mapMessageBody": ""
+  "mapMessageBody": "",
+  "storyName": "FirstTalkingScene"
 }

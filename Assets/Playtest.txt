@@ -11,24 +11,15 @@ Deck view for enemies
 Sound effects
 effects
 
-init bar icons
-	everyone uses the 3d
-	4 hero models
-	Bandit
-	Lizard
-	Guard
-	Knight
-	Murderer
-	Green maw
-	Red maw
+streaming assets
+	
 
 Story?
-	What story?
-		Funny?
-		Serious?
-		What do we have to tell a story with?
-	5 sets + 4 town trips
-	Disgaea style
+	Do not do the actual game until the story is complete
+	Increase vignette darkness
+	TOWN MODE
+	move to streaming assets
+	REMEMBER TO UPDATE THE SERALIZER FOR THE LEVEL EDITOR
 
 
 End demo

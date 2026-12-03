@@ -17,6 +17,7 @@ public class MapBuilder : SceneSingleton<MapBuilder>
 	public GameObject outlinePrefab;
 	public bool useDebugMap;
 	public string lastMapFunc;
+	public string storyName;
 	public string DebugMap;
 	public string DebugConfiguration;
 
@@ -353,6 +354,7 @@ public class MapBuilder : SceneSingleton<MapBuilder>
 			CombatSystemMessage.Instance.Show(mapConfiguration.mapMessageTitle, mapConfiguration.mapMessageBody);
 		}
 		lastMapFunc = mapConfiguration.preFightFunc;
+		storyName = mapConfiguration.storyName;
 		return levelConfiguration;
 	}
 
@@ -420,4 +422,5 @@ public class MapConfiguration
 	public string mapMessageTitle;
 	public string mapMessageBody;
 	public string preFightFunc;
+	public string storyName;
 }

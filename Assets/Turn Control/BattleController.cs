@@ -9,12 +9,15 @@ public class BattleController : SceneSingleton<BattleController>
 	public List<Character> heroes;
 	public List<Character> enemies;
 
+	public GameObject talkingControlObject;
 	public GameObject warningPrefab;
 	public GameObject AoOIndicatorPrefab;
 	public float referenceOrthographicSize = 10f;
 
 	static public bool playerHasControl = true;
 	static Character storedCharacterForControl;
+
+	public Transform talkingSceneTarget;
 
 	public bool doingPlacement = false;
 	bool playerWinning = false;
@@ -70,6 +73,12 @@ public class BattleController : SceneSingleton<BattleController>
 			Type type = typeof(MapFuncs);
 			MethodInfo method = type.GetMethod(MapBuilder.Instance.lastMapFunc, BindingFlags.Public | BindingFlags.Static);
 			method.Invoke(null, null);
+		}
+		if (!string.IsNullOrEmpty(MapBuilder.Instance.storyName))
+		{
+			GameObject obj = Instantiate(talkingControlObject);
+			obj.GetComponent<TalkingControl>().storyName = MapBuilder.Instance.storyName;
+			obj.transform.SetParent(talkingSceneTarget, false);
 		}
 		if (doingPlacement)
 		{
