@@ -70,6 +70,7 @@ public class FlowControl : Singleton<FlowControl>
 			PersistenceManager.Instance.AddUnlockedItem("Curse Paper");
 
 			TownSystemPopup.QueueMessage("You can view your characters in town and later modify them.");
+			TownManager.storyName = "FirstTalkingScene";
 			TownSystemPopup.pulseQuestButton = true;
 		}
 	}

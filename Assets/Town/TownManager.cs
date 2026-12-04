@@ -8,6 +8,19 @@ public class TownManager : SceneSingleton<TownManager>
 	public bool hasWarnedPlayer = false;
 	public TownPlayerEquipmentWarning equipmentWarning;
 
+	public Transform talkingSceneTarget;
+
+	public static string storyName;
+
+	void Start()
+	{
+		if (storyName != "")
+		{
+			StartStory(storyName);
+			storyName = "";
+		}
+	}
+
 	public void ToOverland()
 	{
 		if (!hasWarnedPlayer)
@@ -92,5 +105,15 @@ public class TownManager : SceneSingleton<TownManager>
 	void ShowPlayerEquipmentWarning(string warning)
 	{
 		equipmentWarning.Set(warning);
+	}
+
+	public void StartStory(string sN)
+	{
+		AssetBundle bundle = AssetBundle.LoadFromFile(Application.streamingAssetsPath + "/story");
+		GameObject obj = Instantiate((GameObject)bundle.LoadAsset("Talking"));
+		TalkingControl talkingControl = obj.GetComponent<TalkingControl>();
+		talkingControl.storyName = sN;
+		obj.transform.SetParent(talkingSceneTarget, false);
+		talkingControl.bundle = bundle;
 	}
 }

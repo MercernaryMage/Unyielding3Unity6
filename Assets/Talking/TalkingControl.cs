@@ -13,9 +13,11 @@ public class TalkingControl : SceneSingleton<TalkingControl>
 	public TextMeshProUGUI mainText;
 	public List<Image> characters;
 	int currentCharacterIndex;
+	public bool cameFromCombat;
+	public AssetBundle bundle;
 
 	Color speakingColor = Color.white;
-	Color silentColor = new Color(.8f, .8f, .8f);
+	Color silentColor = new Color(.7f, .7f, .7f);
 
 	TalkingScene currentScene;
 
@@ -84,6 +86,11 @@ public class TalkingControl : SceneSingleton<TalkingControl>
 			if (!more)
 			{
 				Destroy(gameObject);
+				if (cameFromCombat)
+				{
+					BattleController.Instance.StartFightAfterStory();
+				}
+				bundle.UnloadAsync(false);
 			}
 		}
 	}

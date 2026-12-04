@@ -9,7 +9,6 @@ public class BattleController : SceneSingleton<BattleController>
 	public List<Character> heroes;
 	public List<Character> enemies;
 
-	public GameObject talkingControlObject;
 	public GameObject warningPrefab;
 	public GameObject AoOIndicatorPrefab;
 	public float referenceOrthographicSize = 10f;
@@ -76,9 +75,14 @@ public class BattleController : SceneSingleton<BattleController>
 		}
 		if (!string.IsNullOrEmpty(MapBuilder.Instance.storyName))
 		{
-			GameObject obj = Instantiate(talkingControlObject);
-			obj.GetComponent<TalkingControl>().storyName = MapBuilder.Instance.storyName;
-			obj.transform.SetParent(talkingSceneTarget, false);
+// 			AssetBundle bundle = AssetBundle.LoadFromFile(Application.streamingAssetsPath + "/story");
+// 			GameObject obj = Instantiate((GameObject)bundle.LoadAsset("Talking"));
+// 			TalkingControl talkingControl = obj.GetComponent<TalkingControl>(); //cameFromCombat
+// 			talkingControl.storyName = MapBuilder.Instance.storyName;
+// 			talkingControl.cameFromCombat = true;
+// 			talkingControl.bundle = bundle;
+// 			obj.transform.SetParent(talkingSceneTarget, false);
+// 			return;
 		}
 		if (doingPlacement)
 		{
@@ -90,7 +94,14 @@ public class BattleController : SceneSingleton<BattleController>
 		TurnControl.Instance.Pump();
 	}
 
-	
+	public void StartFightAfterStory()
+	{
+		ImposedControl.Instance.SetDirty();
+		ImposedControl.Instance.Run();
+		MessagePump.Instance.SendMessage(new CombatStartMessage());
+		TurnControl.Instance.Pump();
+	}
+
 
 	void PositionTileWarning(GameObject warning, Tile tile)
 	{

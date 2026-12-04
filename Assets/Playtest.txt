@@ -10,15 +10,11 @@ Deck view for enemies
 
 Sound effects
 effects
-
-streaming assets
 	
 
 Story?
-	Do not do the actual game until the story is complete
-	Increase vignette darkness
-	TOWN MODE
 	move to streaming assets
+	Debug - don't play story
 	REMEMBER TO UPDATE THE SERALIZER FOR THE LEVEL EDITOR
 
 
